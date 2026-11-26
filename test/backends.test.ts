@@ -1,6 +1,8 @@
 /** specs/web-search.md, Sections 3.2 to 3.7: each backend's request, parsing and failures. */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -21,8 +23,10 @@ import {
 
 const KEY = "sk-test-0123456789abcdef";
 const QUERY = "node.js fs.watch recursive";
-const UA =
-  /^pi-dent-web-search\/\d+\.\d+\.\d+ \(\+https:\/\/github\.com\/dralban68\/pi-dent-web-search#readme\)$/;
+const PKG = JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8"));
+const UA = new RegExp(
+  `^${`pi-dent-web-search/${PKG.version} (+${PKG.homepage})`.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`,
+);
 
 /** The key appears nowhere a model or user sees it. */
 function assertKeyHidden(result: unknown, requests: readonly Recorded[]): void {
