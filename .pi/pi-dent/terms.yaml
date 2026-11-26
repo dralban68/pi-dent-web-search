@@ -138,7 +138,7 @@ terms:
         op: add
   - id: host
     label: host
-    meaning: The pi process and extension API pi-dent runs in
+    meaning: The pi process and extension API an extension runs in
     owner: "../pi-dent-agent/specs/config-file.md"
     group: host and configuration
     key: confusable
@@ -148,6 +148,9 @@ terms:
         op: add
       - date: 2026-11-26
         op: update
+      - date: 2026-11-26
+        op: update
+        meaning: The pi process and extension API pi-dent runs in
   - id: key
     label: key
     meaning: "A backend's API key: its key setting when set, else the first non-empty of its environment variables"
