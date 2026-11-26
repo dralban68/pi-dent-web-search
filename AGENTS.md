@@ -3,7 +3,7 @@
 A pi extension whose `WebSearch` tool searches the web through a configurable backend and returns
 ranked links and snippets. pi-dent bundles it through its `pi.extensions`.
 
-This repository follows the dx repo standard.
+This repository follows the dev repo standard.
 
 ## Read first
 
@@ -33,5 +33,5 @@ pi -ne -e ./      # run pi with only this extension loaded
 - No tracked file holds an absolute home path or the user's name, except the publishing fields of
   `package.json`; write `<absolute path of …>`. `test/no-personal-paths.test.ts` enforces it.
 - pi-dent-web-search owns the `WebSearch` tool and the `webSearch` key of `pi-dent.conf`.
-- Published to npm, so `package.json` is not `private`: the one accepted dx audit finding, as in
+- Published to npm, so `package.json` is not `private`: the one accepted dev audit finding, as in
   pi-dent-web. pi-dent-agent bundles this package at an exact version.
