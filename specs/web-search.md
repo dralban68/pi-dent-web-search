@@ -95,8 +95,9 @@ the windows are `day` 1 day, `week` 7 days, `month` 30 days and `year` 365 days,
 
 ### 3.2 Requests and failures
 
-Every request MUST carry the header `User-Agent: pi-dent-web-search/<version> (+<homepage>)`,
-both from `package.json`, and `Accept` with the media type the section names. The key travels
+Every backend request of Sections 3.3 to 3.7 MUST carry the header
+`User-Agent: pi-dent-web-search/<version> (+<homepage>)`, both from `package.json`, and `Accept`
+with the media type its section names; Section 3.6 states the headers of a link resolution. The key travels
 only in the header its section names, never in a URL.
 
 A backend call MUST end within 15000 ms, counted from its first request to the last byte of its
@@ -301,7 +302,7 @@ To read a page, call the WebFetch tool with its URL.
 
 `<n>` is the number of results, and `results` is `result` when it is 1. `<query>` is the query as
 a JSON string. `<backend>` is the backend used (Section 4). The `Tried:` line lists, in call order,
-each backend called before the backend used, as `<backend> failed (<reason>)` or
+each backend called other than the backend used, as `<backend> failed (<reason>)` or
 `<backend> (no results)`. The `Skipped` line lists the backends `auto` skipped, in order. Notices
 come from Sections 3.1, 3.6, 5.2 and 5.3, for the backend used only.
 
@@ -364,9 +365,10 @@ and be ignored, the rest of `webSearch` still loading:
 | `webSearch.<backend>.apiKey` or `webSearch.google.model` not a non-empty string after trimming | `<file>: webSearch.<backend>.<key> must be a non-empty string`                              |
 | unknown keys in `webSearch` or in a backend object                                             | `<file>: <object> has unknown keys <keys>`                                                  |
 
-`<keys>` are the unknown keys in ascending order joined by `, `, `<object>` is `webSearch` or
-`webSearch.<backend>`, and `<file>` the owning layer's file (pi-dent-agent `specs/config-file.md`,
-Section 4). A diagnostic MUST NOT contain the value. Each MUST be reported once per extension
+`<keys>` are the unknown keys in ascending order joined by `, `, and `<object>` is `webSearch` or
+`webSearch.<backend>`. `<file>` is the file of the layer owning the value (pi-dent-agent
+`specs/config-file.md`, Section 4); unknown keys owned by two files give one diagnostic for each
+file, the global layer's first. A diagnostic MUST NOT contain the value. Each MUST be reported once per extension
 instance, at that `session_start` when the session has a UI, through `notify` at level `warning`
 as `pi-dent-web-search: <message>`. A string value is used trimmed.
 
