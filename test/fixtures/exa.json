@@ -1,0 +1,46 @@
+{
+  "requestId": "b5947044c4b78efa9552a7c89b306d95",
+  "resolvedSearchType": "neural",
+  "results": [
+    {
+      "id": "https://nodejs.org/api/fs.html",
+      "title": "File system | Node.js v26.3.0 Documentation",
+      "url": "https://nodejs.org/api/fs.html",
+      "publishedDate": "2026-10-14T00:00:00.000Z",
+      "author": null,
+      "favicon": "https://nodejs.org/static/images/favicons/favicon.png",
+      "highlights": [
+        "fs.watch(filename[, options][, listener]) ... recursive <boolean> Indicates whether all subdirectories should be watched, or only the current directory. This applies when a directory is specified, and only on supported platforms (See caveats). Default: false.",
+        "The recursive option is supported on macOS, Windows and Linux."
+      ],
+      "highlightScores": [0.61, 0.44]
+    },
+    {
+      "id": "https://github.com/nodejs/node/issues/36005",
+      "title": "fs.watch recursive option on Linux · Issue #36005 · nodejs/node",
+      "url": "https://github.com/nodejs/node/issues/36005",
+      "publishedDate": "2020-11-03T00:00:00.000Z",
+      "author": "nodejs",
+      "highlights": [
+        "fs.watch with { recursive: true } throws ERR_FEATURE_UNAVAILABLE_ON_PLATFORM on Linux before v19.1.0."
+      ],
+      "highlightScores": [0.52]
+    },
+    {
+      "id": "https://stackoverflow.com/questions/13695046/watch-a-folder-for-changes-using-node-js",
+      "title": "Watch a folder for changes using node.js, and print file paths when they are changed",
+      "url": "https://stackoverflow.com/questions/13695046/watch-a-folder-for-changes-using-node-js",
+      "publishedDate": "2012-12-04T00:00:00.000Z",
+      "author": "Anderson Green",
+      "highlights": [
+        "I'm trying to write a node.js script that watches for changes in a directory of files, and then prints the files that are changed."
+      ],
+      "highlightScores": [0.4]
+    }
+  ],
+  "costDollars": {
+    "total": 0.006,
+    "search": { "neural": 0.005 },
+    "contents": { "highlights": 0.001 }
+  }
+}

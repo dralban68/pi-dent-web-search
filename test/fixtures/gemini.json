@@ -1,0 +1,62 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "In Node.js, `fs.watch` accepts a `recursive` option that watches all subdirectories. It is supported on macOS and Windows, and on Linux since v19.1.0."
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "groundingMetadata": {
+        "webSearchQueries": ["node.js fs.watch recursive"],
+        "searchEntryPoint": {
+          "renderedContent": "<style>.container { display: flex; }</style><div class=\"container\">node.js fs.watch recursive</div>"
+        },
+        "groundingChunks": [
+          {
+            "web": {
+              "uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGk3fqT0aQ1",
+              "title": "nodejs.org"
+            }
+          },
+          {
+            "web": {
+              "uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHx9b2LmW7c",
+              "title": "github.com"
+            }
+          },
+          {
+            "web": {
+              "uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEe5ZpR8sJd",
+              "title": "stackoverflow.com"
+            }
+          }
+        ],
+        "groundingSupports": [
+          {
+            "segment": {
+              "startIndex": 0,
+              "endIndex": 92,
+              "text": "In Node.js, `fs.watch` accepts a `recursive` option that watches all subdirectories."
+            },
+            "groundingChunkIndices": [0]
+          },
+          {
+            "segment": {
+              "startIndex": 93,
+              "endIndex": 150,
+              "text": "It is supported on macOS and Windows, and on Linux since v19.1.0."
+            },
+            "groundingChunkIndices": [0, 1]
+          }
+        ]
+      }
+    }
+  ],
+  "usageMetadata": { "promptTokenCount": 9, "candidatesTokenCount": 41, "totalTokenCount": 50 },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "kq9BaaKkB9PpnsEPqf2J8AQ"
+}

@@ -1,0 +1,96 @@
+{
+  "type": "search",
+  "query": {
+    "original": "node.js fs.watch recursive",
+    "show_strict_warning": false,
+    "is_navigational": false,
+    "is_news_breaking": false,
+    "spellcheck_off": true,
+    "country": "us",
+    "bad_results": false,
+    "should_fallback": false,
+    "postal_code": "",
+    "city": "",
+    "header_country": "",
+    "more_results_available": true,
+    "state": ""
+  },
+  "mixed": {
+    "type": "mixed",
+    "main": [
+      { "type": "web", "index": 0, "all": false },
+      { "type": "web", "index": 1, "all": false },
+      { "type": "web", "index": 2, "all": false }
+    ],
+    "top": [],
+    "side": []
+  },
+  "web": {
+    "type": "search",
+    "results": [
+      {
+        "title": "File system | Node.js v26.3.0 Documentation",
+        "url": "https://nodejs.org/api/fs.html",
+        "is_source_local": false,
+        "is_source_both": false,
+        "description": "<strong>recursive</strong> &lt;boolean&gt; Indicates whether all subdirectories should be watched, or only the current directory. This applies when a directory is specified, and only on supported platforms (See caveats). Default: false.",
+        "page_age": "2026-10-14T00:00:00",
+        "profile": {
+          "name": "Node.js",
+          "url": "https://nodejs.org/api/fs.html",
+          "long_name": "nodejs.org",
+          "img": "https://imgs.search.brave.com/x/nodejs.org/"
+        },
+        "language": "en",
+        "family_friendly": true,
+        "type": "search_result",
+        "subtype": "generic",
+        "is_live": false,
+        "meta_url": {
+          "scheme": "https",
+          "netloc": "nodejs.org",
+          "hostname": "nodejs.org",
+          "favicon": "https://imgs.search.brave.com/y/nodejs.org/",
+          "path": "› api  › fs.html"
+        },
+        "age": "October 14, 2026"
+      },
+      {
+        "title": "fs.watch recursive option on Linux · Issue #36005 · nodejs/node",
+        "url": "https://github.com/nodejs/node/issues/36005",
+        "is_source_local": false,
+        "is_source_both": false,
+        "description": "<strong>fs.watch</strong> with { <strong>recursive</strong>: true } throws ERR_FEATURE_UNAVAILABLE_ON_PLATFORM on Linux before v19.1.0.",
+        "page_age": "2020-11-03T10:21:00",
+        "language": "en",
+        "family_friendly": true,
+        "type": "search_result",
+        "subtype": "generic",
+        "meta_url": {
+          "scheme": "https",
+          "netloc": "github.com",
+          "hostname": "github.com",
+          "path": "› nodejs  › node  › issues  › 36005"
+        }
+      },
+      {
+        "title": "node.js - Watch a folder for changes using node.js - Stack Overflow",
+        "url": "https://stackoverflow.com/questions/13695046/watch-a-folder-for-changes-using-node-js",
+        "is_source_local": false,
+        "is_source_both": false,
+        "description": "I&#x27;m trying to write a node.js script that watches for changes in a directory of files.",
+        "language": "en",
+        "family_friendly": true,
+        "type": "search_result",
+        "subtype": "qa",
+        "meta_url": {
+          "scheme": "https",
+          "netloc": "stackoverflow.com",
+          "hostname": "stackoverflow.com",
+          "path": "› questions  › 13695046"
+        }
+      }
+    ],
+    "family_friendly": true
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "f5b2dc0f-0b81-4a70-b8b0-10be52b8ce08",
+  "results": [
+    {
+      "title": "File system | Node.js v26.3.0 Documentation",
+      "url": "https://nodejs.org/api/fs.html",
+      "snippet": "# File system\n\n...\n\n### `fs.watch(filename[, options][, listener])`\n\n* `recursive` <boolean> Indicates whether all subdirectories should be watched, or only the current directory. This applies when a directory is specified, and only on supported platforms (See caveats). **Default:** `false`.\n\n...\n\n#### Caveats\n\nThe `fs.watch` API is not 100% consistent across platforms, and is unavailable in some situations. On Windows, no events will be emitted if the watched directory is moved or renamed. An `EPERM` error is reported when the watched directory is deleted.",
+      "date": "2026-10-14",
+      "last_updated": "2026-11-19"
+    },
+    {
+      "title": "fs.watch recursive option on Linux · Issue #36005 · nodejs/node",
+      "url": "https://github.com/nodejs/node/issues/36005",
+      "snippet": "fs.watch with `{ recursive: true }` throws ERR_FEATURE_UNAVAILABLE_ON_PLATFORM on Linux before v19.1.0.\n\n...\n\nLanded in v19.1.0.",
+      "date": "2020-11-03",
+      "last_updated": "2026-02-11"
+    },
+    {
+      "title": "chokidar: Minimal and efficient cross-platform file watching library",
+      "url": "https://github.com/paulmillr/chokidar",
+      "snippet": "Chokidar is a minimal and efficient cross-platform file watching library.\n\n## Why?\n\nNode.js `fs.watch`:\n\n* Doesn't report filenames on macOS.\n* Doesn't report events at all when using editors like Sublime on macOS.",
+      "last_updated": "2026-11-02"
+    }
+  ]
+}
