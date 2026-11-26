@@ -15,6 +15,8 @@ Requires Node 26 or later, and a pi that provides the extension API
 
 ## Documentation
 
+- `specs/web-search.md` — the `WebSearch` tool.
+- `docs/backends.md` — the backend API facts it relies on, with links.
 - `AGENTS.md` — how to work on the repository.
 
 ## License

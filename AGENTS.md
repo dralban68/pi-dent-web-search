@@ -10,6 +10,7 @@ This repository follows the dx repo standard.
 | Document                                  | Holds, and when to read it                                                      |
 | ----------------------------------------- | ------------------------------------------------------------------------------- |
 | `specs/AGENTS.md`                         | The spec list and this repository's spec conventions — read before any spec     |
+| `docs/backends.md`                        | The backend API facts the spec relies on, with links — read before a backend    |
 | pi-dent-agent `docs/pi-extension-repo.md` | The pinned pi release, loading and running — read before touching the toolchain |
 
 ## Commands
