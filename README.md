@@ -1,23 +1,70 @@
 # pi-dent-web-search
 
-A pi extension whose `WebSearch` tool searches the web and returns ranked links and snippets, from
-Exa, Perplexity, Brave, Google (through Gemini's search grounding) or the keyless DuckDuckGo.
-pi-dent bundles it through its `pi.extensions`. To read a page, use pi-dent-web's `WebFetch`.
+A pi extension that gives the agent one tool, `WebSearch`: a query in, ranked links and snippets
+out. pi-dent bundles it; pi-dent-web's `WebFetch` reads the pages it finds.
 
-## Install
+## Why
+
+An agent needs a search engine, but each one needs its own key, costs differently and fails
+differently. So the backend is a setting: Exa, Perplexity, Brave and Google, plus DuckDuckGo,
+which needs no key. `auto` falls back from one backend to the next, so one rate-limited service
+doesn't stop the search.
+
+The tool returns links and snippets only: no answer written by a model, and no page fetching. The
+agent sees where each claim comes from and decides which pages to read. This also keeps each call
+cheap and its result short. Titles and snippets come from the open web, so the tool treats them as
+untrusted text: it strips their HTML and the invisible characters that can hide a prompt
+injection.
+
+## How it works
+
+- **Parameters:** `query`, `count` (default 5, from 1 to 20), and optionally `backend` (a backend
+  name or `auto`), `site` (one domain) and `recency` (`day`, `week`, `month` or `year`).
+- **`auto`:** tries each backend that has a key, in `webSearch.order` (default Exa, Perplexity,
+  Brave, Google, DuckDuckGo). The first with results wins, and the result lists the backends that
+  failed or were skipped. A backend named in `backend` gets no fallback: its failure is the tool
+  error.
+- **Google:** searches through Gemini's search grounding, because Google's Custom Search JSON API
+  is closed to new customers. The Gemini API can't restrict a search to a site, so the tool drops
+  results from other domains afterwards.
+- **DuckDuckGo:** has no API, so the tool reads its HTML results page. It works on a best-effort
+  basis: DuckDuckGo's bot check can block a whole IP address for minutes.
+- **Results:** only `http` and `https` URLs are kept, deduplicated by URL without the fragment.
+- **Limits:** each backend call has 15 s and 2 MB at most. API keys never appear in results,
+  errors or notices.
+
+The exact rules are in `specs/web-search.md`.
+
+## Using it
+
+pi-dent bundles it. To use it on its own:
 
 ```sh
-pi -e <absolute path of this repository>   # try it for one run
+pi install npm:pi-dent-web-search
 ```
 
-Requires Node 26 or later, and a pi that provides the extension API
-(`@earendil-works/pi-coding-agent`).
+DuckDuckGo works without a key. For another backend, set its key in the environment:
+`EXA_API_KEY`, `PERPLEXITY_API_KEY`, `BRAVE_API_KEY`, or `GEMINI_API_KEY` or `GOOGLE_API_KEY`. You
+can also set it under the `webSearch` key of `pi-dent.conf` (`~/.pi/pi-dent/`, or
+`.pi/pi-dent/` in a project):
+
+```jsonc
+{
+  "webSearch": {
+    "order": ["brave", "duckduckgo"],
+    "brave": { "apiKey": "${env.MY_BRAVE_KEY}" },
+  },
+}
+```
+
+All settings are in `specs/web-search.md`, Section 7. The extension requires Node 26 or later.
 
 ## Documentation
 
-- `specs/web-search.md` — the `WebSearch` tool.
-- `docs/backends.md` — the backend API facts it relies on, with links.
-- `AGENTS.md` — how to work on the repository.
+- `specs/web-search.md`: what the tool does, and its settings.
+- `docs/backends.md`: the API facts each backend relies on, with links. Read it before changing a
+  backend.
+- `AGENTS.md`: how to work on the repository.
 
 ## License
 
