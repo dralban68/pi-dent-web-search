@@ -69,15 +69,21 @@ terms:
       - date: 2026-11-26
         op: add
   - id: cleaning
-    label: cleaning
+    label: result cleaning
     meaning: "The steps that turn an untrusted title or snippet into plain text: HTML removed, invisible and control characters stripped, white space collapsed"
     owner: specs/web-search.md
     group: web search
     key: shared
     status: active
+    reject:
+      - cleaning
     history:
       - date: 2026-11-26
         op: add
+      - date: 2026-11-26
+        op: rename
+        from: cleaning
+        to: result cleaning
   - id: diagnostic
     label: diagnostic
     meaning: "One message reported to the user about a configuration, discovery, or catalog problem, or about a failure at run time that has no tool result to carry it"
@@ -332,7 +338,7 @@ terms:
         op: add
   - id: webfetch
     label: WebFetch
-    meaning: "The tool of pi-dent-web-fetch that fetches one web page and returns it as sanitized Markdown, cached in the working folder"
+    meaning: "The tool of pi-dent-web-fetch that fetches one http or https URL into a cache entry, as sanitized Markdown or, for any other content, as a stored file whose PDF text is also extracted, and returns its path, status and a preview."
     owner: "../pi-dent-web-fetch/specs/web-fetch.md"
     group: host and configuration
     key: confusable
@@ -342,6 +348,9 @@ terms:
         op: add
       - date: 2026-11-26
         op: update
+      - date: 2026-11-26
+        op: update
+        meaning: "The tool of pi-dent-web-fetch that fetches one web page and returns it as sanitized Markdown, cached in the working folder"
   - id: websearch
     label: WebSearch
     meaning: "The tool this extension registers, which searches the web through a backend and returns ranked links and snippets"

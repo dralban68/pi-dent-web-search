@@ -122,7 +122,7 @@ In a body of the required shape, a result field a section names that is not a st
 the empty string, and an array element that is not an object gives no result.
 
 `<message>` is the error message the backend's section names, read from a JSON body, then cleaned
-as a title is ([cleaning](#cleaning)), keys redacted ([keys and capabilities](#keys)), and cut to its first 200 characters followed by `…` when
+as a title is ([result cleaning](#cleaning)), keys redacted ([keys and capabilities](#keys)), and cut to its first 200 characters followed by `…` when
 longer. The reason's numbers are derived from the limits above.
 
 ### 3.3 Exa {#exa}
@@ -241,7 +241,9 @@ order ends:
 
 ## 5. Results {#results}
 
-### 5.1 Cleaning {#cleaning}
+<!-- terms-ignore P001: #cleaning is the section's permanent id -->
+
+### 5.1 Result cleaning {#cleaning}
 
 Every title and snippet is untrusted text. Each MUST be, in order:
 
@@ -382,7 +384,7 @@ details), the parsing of a realistic response fixture, a body of the wrong shape
 cover the `auto` order, skipping backends without a key, a failure followed by the next backend and
 reported in `Tried:`, a backend named explicitly failing as a tool error, and no usable backend.
 Parameter tests MUST cover each check of [validation](#validation), and `site` and `recency` sent natively,
-filtered and ignored with their notices. Cleaning tests MUST hide the string `INJECTION` with
+filtered and ignored with their notices. Result cleaning tests MUST hide the string `INJECTION` with
 zero-width and bidi characters in a title and a snippet and assert that the tool result holds the
 plain text and none of those characters, and MUST cover an HTML tag in a snippet, a non-http URL
 dropped and a duplicate URL dropped. Configuration tests MUST cover the two layers, the
