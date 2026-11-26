@@ -1,6 +1,6 @@
 # WebSearch
 
-## 1. Scope
+## 1. Scope {#scope}
 
 This spec defines the `WebSearch` tool that the pi-dent-web-search extension registers: its
 parameters, the search backends and how each is called, how a backend is chosen and when the next
@@ -19,9 +19,9 @@ its result in the UI. The host fires `session_start` when a session starts.
 A backend is one of the search services of Section 3, named by its backend name: `exa`,
 `perplexity`, `brave`, `google` or `duckduckgo`.
 
-## 2. Tool
+## 2. Tool {#tool}
 
-### 2.1 Registration
+### 2.1 Registration {#registration}
 
 The extension MUST register exactly one tool, with `name` `WebSearch` and `label` `Web Search`.
 
@@ -36,7 +36,7 @@ The extension MUST register exactly one tool, with `name` `WebSearch` and `label
 The schema MUST declare `count` as an integer with `minimum: 1` and `maximum: 20`, and `backend`
 and `recency` as string enumerations of the values above.
 
-### 2.2 Validation
+### 2.2 Validation {#validation}
 
 The tool MUST check the parameters before any request, in the order of the table, and the first
 failing check is the tool error:
@@ -55,7 +55,7 @@ when it contains none of `/`, `:`, `@`, `?`, `#` or white space, parses as the h
 from then on is that host (an internationalised name in its ASCII form). An empty `site` after
 trimming counts as absent.
 
-### 2.3 Test seam
+### 2.3 Test seam {#test-seam}
 
 The library MUST provide a factory that builds the tool from these options:
 
@@ -69,9 +69,9 @@ Every request of Section 3 MUST go through `fetch`; `env` is the environment of 
 is the clock of Section 3.3. `index.ts` MUST call the factory with no option, and the extension
 MUST NOT set any option from a tool parameter, an environment variable or a configuration key.
 
-## 3. Backends
+## 3. Backends {#backends}
 
-### 3.1 Keys and capabilities
+### 3.1 Keys and capabilities {#keys}
 
 | Backend      | Key setting (Section 7)       | Environment fallback, in order     | `site`         | `recency` |
 | ------------ | ----------------------------- | ---------------------------------- | -------------- | --------- |
@@ -93,7 +93,7 @@ the windows are `day` 1 day, `week` 7 days, `month` 30 days and `year` 365 days,
 86400000 ms. A `recency` a backend ignores is not sent, and the result carries the notice
 `Recency: <backend> has no recency filter; "<recency>" was ignored.`
 
-### 3.2 Requests and failures
+### 3.2 Requests and failures {#requests}
 
 Every backend request of Sections 3.3 to 3.7 MUST carry the header
 `User-Agent: pi-dent-web-search/<version> (+<homepage>)`, both from `package.json`, and `Accept`
@@ -125,7 +125,7 @@ the empty string, and an array element that is not an object gives no result.
 as a title is (5.1), keys redacted (3.1), and cut to its first 200 characters followed by `…` when
 longer. The reason's numbers are derived from the limits above.
 
-### 3.3 Exa
+### 3.3 Exa {#exa}
 
 `POST https://api.exa.ai/search`, header `x-api-key: <key>`, `Content-Type: application/json`,
 `Accept: application/json`, and the JSON body:
@@ -144,7 +144,7 @@ a result with `title`, `url`, and as snippet the string elements of its `highlig
 joined by one space (empty when it is not an array). The error message is the body's
 `error` string.
 
-### 3.4 Perplexity
+### 3.4 Perplexity {#perplexity}
 
 `POST https://api.perplexity.ai/search`, header `Authorization: Bearer <key>`,
 `Content-Type: application/json`, `Accept: application/json`, and the JSON body:
@@ -159,7 +159,7 @@ joined by one space (empty when it is not an array). The error message is the bo
 The body MUST be a JSON object whose `results` is an array; each element that is an object gives
 a result with `title`, `url` and `snippet`. The error message is the body's `error.message`.
 
-### 3.5 Brave
+### 3.5 Brave {#brave}
 
 `GET https://api.search.brave.com/res/v1/web/search` with the query parameters `q`, `count`
 (`count`), `text_decorations=false`, and, when `recency` is given, `freshness` (`pd`, `pw`, `pm` or
@@ -171,7 +171,7 @@ The body MUST be a JSON object. When it has no `web` member there are no results
 `web.results` MUST be an array, each element that is an object giving a result with `title`,
 `url` and as snippet `description`. The error message is the body's `error.detail`.
 
-### 3.6 Google
+### 3.6 Google {#google}
 
 Google results come from the Gemini API's grounding with Google Search; the Custom Search JSON API
 is not used (it is closed to new customers, [Google CSE]).
@@ -197,7 +197,7 @@ replaces the link. Otherwise the link is kept, and the result carries the notice
 `Google: <n> result links could not be resolved and point to Google's redirect service.`, `<n>`
 being the number kept. An unresolved link does not fail the call.
 
-### 3.7 DuckDuckGo
+### 3.7 DuckDuckGo {#duckduckgo}
 
 `POST https://html.duckduckgo.com/html/`, `Content-Type: application/x-www-form-urlencoded`,
 `Accept: text/html`, and the form body `q=<query>`, `<query>` being the query, followed, when
@@ -216,7 +216,7 @@ document order, that has a descendant `a.result__a` gives a result: `title` its 
 or that resolved `href` when it has no `uddg`. A document with no such result and no element whose
 class contains `no-results` fails with the reason `unparsable response: no result list`.
 
-## 4. Routing
+## 4. Routing {#routing}
 
 The backend setting of a call is its `backend` parameter, else `webSearch.backend`, else `auto`.
 
@@ -239,9 +239,9 @@ order ends:
   each entry `<backend>: <reason>`, in call order, joined by `; `;
 - otherwise the result has no results, and the backend used is the last one that answered.
 
-## 5. Results
+## 5. Results {#results}
 
-### 5.1 Cleaning
+### 5.1 Cleaning {#cleaning}
 
 Every title and snippet is untrusted text. Each MUST be, in order:
 
@@ -262,7 +262,7 @@ characters, shortened by one when the cut would split a surrogate pair, then to 
 it when that space is at index 150 or later, trailing white space removed, then `…` (U+2026) is
 appended.
 
-### 5.2 URLs
+### 5.2 URLs {#urls}
 
 A result's URL MUST be a string that parses as an absolute URL [WHATWG URL] with scheme `http` or
 `https`; the URL kept is its serialisation. A result whose URL does not is dropped. Results are
@@ -271,7 +271,7 @@ is dropped. When results are dropped by this section, the result carries the not
 `Dropped <n> results without an http or https URL.` and the notice
 `Dropped <n> duplicate results.`, each only when its `<n>` is above 0.
 
-### 5.3 Site
+### 5.3 Site {#site}
 
 When `site` is given, a result whose URL's host is not the domain and does not end with `.` and
 the domain is dropped, after Section 5.2, for every backend. For a backend marked filtered in
@@ -279,13 +279,13 @@ Section 3.1 the result carries the notice
 `Site: <backend> cannot restrict a search to <site>; its results were filtered afterwards, <n> dropped.`;
 for the others, when `<n>` is above 0, the notice `Site: dropped <n> results outside <site>.`
 
-### 5.4 Order and count
+### 5.4 Order and count {#order-and-count}
 
 Results keep the backend's order, and only the first `count` are kept. A backend can return fewer.
 
-## 6. Result
+## 6. Result {#result}
 
-### 6.1 Text
+### 6.1 Text {#result-text}
 
 The result's one text part is, line by line, the optional lines included only when they apply:
 
@@ -317,7 +317,7 @@ omitted when its snippet is empty, and results are separated by one empty line:
 
 `<i>` counts from 1.
 
-### 6.2 Details
+### 6.2 Details {#result-details}
 
 `details` is an object with `query` (the query), `backend` (the backend used), `count`, `site`
 (the domain or null), `recency` (or null), `tried` (array of `{ backend, outcome, reason }`,
@@ -325,12 +325,12 @@ omitted when its snippet is empty, and results are separated by one empty line:
 `notices` (array of the notice strings) and `results` (array of `{ title, url, snippet }`), each as
 the text shows it.
 
-### 6.3 Rendering
+### 6.3 Rendering {#rendering}
 
 `renderCall` shows `WebSearch` and the query; `renderResult` shows the backend used and the
 number of results, or the error message.
 
-## 7. Configuration
+## 7. Configuration {#configuration}
 
 This specification contributes the root key `webSearch` to pi-dent's configuration file
 (pi-dent-agent `specs/config-file.md`, Section 2):
@@ -372,7 +372,7 @@ file, the global layer's first. A diagnostic MUST NOT contain the value. Each MU
 instance, at that `session_start` when the session has a UI, through `notify` at level `warning`
 as `pi-dent-web-search: <message>`. A string value is used trimmed.
 
-## 8. Tests
+## 8. Tests {#tests}
 
 The repository's tests MUST NOT reach the internet: every backend call goes to a fake `fetch`
 through the seam of Section 2.3, with `env` set. For each backend they MUST cover the request
@@ -388,7 +388,7 @@ plain text and none of those characters, and MUST cover an HTML tag in a snippet
 dropped and a duplicate URL dropped. Configuration tests MUST cover the two layers, the
 environment fallback, a key given by `${env.X}` substitution, and each diagnostic.
 
-## 9. Normative references
+## 9. Normative references {#normative-references}
 
 - [WHATWG URL] URL Living Standard: URL parsing, the host parser and serialisation.
 - [HTML] HTML Living Standard: parsing a document and a fragment, and `textContent`.
@@ -406,7 +406,7 @@ environment fallback, a key given by `${env.X}` substitution, and each diagnosti
 - [DuckDuckGo syntax] DuckDuckGo help, Search syntax (`site:`),
   https://duckduckgo.com/duckduckgo-help-pages/results/syntax, read 2026-11-26.
 
-## 10. Specification gaps
+## 10. Specification gaps {#gaps}
 
 - DuckDuckGo's results page is undocumented: the markup of Section 3.7, its `no-results` marker
   and the bot check's signals are observed from other clients, not specified by DuckDuckGo.
