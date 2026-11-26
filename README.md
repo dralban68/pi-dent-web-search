@@ -18,10 +18,10 @@ injection.
 
 ## How it works
 
-- **Parameters:** `query`, `count` (default 5, from 1 to 20), and optionally `backend` (a backend
+- **Parameters:** `query`, `count` (the most results to return), and optionally `backend` (a backend
   name or `auto`), `site` (one domain) and `recency` (`day`, `week`, `month` or `year`).
 - **`auto`:** tries each backend that has a key, in `webSearch.order` (default Exa, Perplexity,
-  Brave, Google, DuckDuckGo). The first with results wins, and the result lists the backends that
+  Brave, Google, DuckDuckGo). The first with results wins, and the tool result lists the backends that
   failed or were skipped. A backend named in `backend` gets no fallback: its failure is the tool
   error.
 - **Google:** searches through Gemini's search grounding, because Google's Custom Search JSON API
@@ -30,8 +30,10 @@ injection.
 - **DuckDuckGo:** has no API, so the tool reads its HTML results page. It works on a best-effort
   basis: DuckDuckGo's bot check can block a whole IP address for minutes.
 - **Results:** only `http` and `https` URLs are kept, deduplicated by URL without the fragment.
-- **Limits:** each backend call has 15 s and 2 MB at most. API keys never appear in results,
-  errors or notices.
+- **Limits:** each backend call is bounded in time and in response size
+  ([web-search.md, requests and failures](specs/web-search.md#requests)), and the result count is
+  capped ([web-search.md, order and count](specs/web-search.md#order-and-count)). API keys never
+  appear in tool results, errors or notices.
 
 The exact rules are in `specs/web-search.md`.
 
