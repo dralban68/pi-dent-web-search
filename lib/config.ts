@@ -1,10 +1,10 @@
 /**
  * The configuration of pi-dent-web-search (specs/web-search.md#configuration): the root key
  * `webSearch` of pi-dent's layered `pi-dent.conf`, read as pi-dent-agent
- * `specs/config-file.md`, Sections 1, 2, 3 and 7, specify. A layer whose read or parse fails is dropped without a
- * diagnostic from this extension: pi-dent reports it.
+ * `specs/config-file.md`, Sections 1, 2, 3 and 7, specify. A layer whose read or parse fails is
+ * dropped without a diagnostic from this extension: pi-dent reports it.
  *
- * The layer reader (parsing, substitution, merge, attribution) is copied from pi-dent-web
+ * The layer reader (parsing, substitution, merge, attribution) is copied from pi-dent-web-fetch
  * `lib/config.ts`, MIT licensed, same copyright holder.
  */
 

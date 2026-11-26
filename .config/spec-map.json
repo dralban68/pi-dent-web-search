@@ -1,6 +1,6 @@
 {
   "externalSpecs": {
     "config-file.md": "a spec of pi-dent-agent",
-    "web-fetch.md": "a spec of pi-dent-web"
+    "web-fetch.md": "a spec of pi-dent-web-fetch"
   }
 }

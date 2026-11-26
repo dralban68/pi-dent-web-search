@@ -1,8 +1,8 @@
 /**
  * Text cleaning (specs/web-search.md#cleaning).
  *
- * The character classes are copied from pi-dent-web `lib/text.ts`, MIT licensed, same copyright
- * holder (pi-dent-web `specs/web-fetch.md`, Section 6.4).
+ * The character classes are copied from pi-dent-web-fetch `lib/text.ts`, MIT licensed, same
+ * copyright holder (pi-dent-web-fetch `specs/web-fetch.md`, Section 6.4).
  */
 
 import { parseHTML } from "linkedom";

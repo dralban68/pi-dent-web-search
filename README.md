@@ -1,7 +1,7 @@
 # pi-dent-web-search
 
 A pi extension that gives the agent one tool, `WebSearch`: a query in, ranked links and snippets
-out. pi-dent bundles it; pi-dent-web's `WebFetch` reads the pages it finds.
+out. pi-dent bundles it; pi-dent-web-fetch's `WebFetch` reads the pages it finds.
 
 ## Why
 
