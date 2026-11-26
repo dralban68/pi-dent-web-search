@@ -83,14 +83,14 @@ MUST NOT set any option from a tool parameter, an environment variable or a conf
 
 A backend's key is its key setting when set, else the first of its environment variables whose
 value is not empty after trimming, trimmed. A backend has a key when this yields one;
-`duckduckgo` needs none and is always usable. A key MUST NOT appear in the result's text or
+`duckduckgo` needs none and is always usable. A key MUST NOT appear in the tool result's text or
 details, in a tool error, in a diagnostic or in a notification: wherever a backend's reply text is
 copied into a failure reason ([requests and failures](#requests)), each occurrence of the key in it MUST be replaced by
 `[redacted]` first.
 
 Native means the backend's request carries the restriction as its section states. For `recency`
 the windows are `day` 1 day, `week` 7 days, `month` 30 days and `year` 365 days, each day
-86400000 ms. A `recency` a backend ignores is not sent, and the result carries the notice
+86400000 ms. A `recency` a backend ignores is not sent, and the tool result carries the notice
 `Recency: <backend> has no recency filter; "<recency>" was ignored.`
 
 ### 3.2 Requests and failures {#requests}
@@ -193,7 +193,7 @@ A `web.uri` whose host is `vertexaisearch.cloud.google.com` is a redirect link t
 tool MUST resolve each such link, all at once after the backend call, by a `HEAD` request that
 does not follow redirects, carries the `User-Agent` of [requests and failures](#requests) and no key, and ends within
 5000 ms. When the status is 300–399 and `Location` is an absolute `http` or `https` URL, that URL
-replaces the link. Otherwise the link is kept, and the result carries the notice
+replaces the link. Otherwise the link is kept, and the tool result carries the notice
 `Google: <n> result links could not be resolved and point to Google's redirect service.`, `<n>`
 being the number kept. An unresolved link does not fail the call.
 
@@ -224,7 +224,7 @@ A backend name chooses that backend, without fallback. When it has no key, the t
 `WebSearch: <backend> has no API key; set <key setting> or <variables>`, `<variables>` being its
 environment variables joined by `or`. When its call fails, the tool error is
 `WebSearch: <backend> failed: <reason>`. When it answers with no result after [results](#results), the
-result has no results.
+tool result has no results.
 
 `auto` goes through `webSearch.order` ([configuration](#configuration)) in order. A backend without a key is skipped. The
 others are called one at a time: a call that fails is recorded as failed with its reason, a call
@@ -237,7 +237,7 @@ order ends:
   `<backend> (<key setting> or <variables>)` for each skipped backend, in order, joined by `, `;
 - with every called backend failed, the tool error is `WebSearch: every backend failed: <entries>`,
   each entry `<backend>: <reason>`, in call order, joined by `; `;
-- otherwise the result has no results, and the backend used is the last one that answered.
+- otherwise the tool result has no results, and the backend used is the last one that answered.
 
 ## 5. Results {#results}
 
@@ -267,7 +267,7 @@ appended.
 A result's URL MUST be a string that parses as an absolute URL [WHATWG URL] with scheme `http` or
 `https`; the URL kept is its serialisation. A result whose URL does not is dropped. Results are
 then deduplicated: a result whose URL, with its fragment removed, equals that of an earlier result
-is dropped. When results are dropped by this section, the result carries the notice
+is dropped. When results are dropped by this section, the tool result carries the notice
 `Dropped <n> results without an http or https URL.` and the notice
 `Dropped <n> duplicate results.`, each only when its `<n>` is above 0.
 
@@ -275,7 +275,7 @@ is dropped. When results are dropped by this section, the result carries the not
 
 When `site` is given, a result whose URL's host is not the domain and does not end with `.` and
 the domain is dropped, after [URLs](#urls), for every backend. For a backend marked filtered in
-[keys and capabilities](#keys) the result carries the notice
+[keys and capabilities](#keys) the tool result carries the notice
 `Site: <backend> cannot restrict a search to <site>; its results were filtered afterwards, <n> dropped.`;
 for the others, when `<n>` is above 0, the notice `Site: dropped <n> results outside <site>.`
 
@@ -283,11 +283,11 @@ for the others, when `<n>` is above 0, the notice `Site: dropped <n> results out
 
 Results keep the backend's order, and only the first `count` are kept. A backend can return fewer.
 
-## 6. Result {#result}
+## 6. Tool result {#result}
 
 ### 6.1 Text {#result-text}
 
-The result's one text part is, line by line, the optional lines included only when they apply:
+The tool result's one text part is, line by line, the optional lines included only when they apply:
 
 ```text
 WebSearch: <n> results from <backend> for <query>
@@ -376,14 +376,14 @@ as `pi-dent-web-search: <message>`. A string value is used trimmed.
 
 The repository's tests MUST NOT reach the internet: every backend call goes to a fake `fetch`
 through the [test seam](#test-seam), with `env` set. For each backend they MUST cover the request
-(method, URL, headers, body; the key in its header and absent from the URL, the result's text and
+(method, URL, headers, body; the key in its header and absent from the URL, the tool result's text and
 details), the parsing of a realistic response fixture, a body of the wrong shape failing with
 `unparsable response`, and an HTTP 429 failing with `HTTP 429 (rate limited)`. Routing tests MUST
 cover the `auto` order, skipping backends without a key, a failure followed by the next backend and
 reported in `Tried:`, a backend named explicitly failing as a tool error, and no usable backend.
 Parameter tests MUST cover each check of [validation](#validation), and `site` and `recency` sent natively,
 filtered and ignored with their notices. Cleaning tests MUST hide the string `INJECTION` with
-zero-width and bidi characters in a title and a snippet and assert that the result holds the
+zero-width and bidi characters in a title and a snippet and assert that the tool result holds the
 plain text and none of those characters, and MUST cover an HTML tag in a snippet, a non-http URL
 dropped and a duplicate URL dropped. Configuration tests MUST cover the two layers, the
 environment fallback, a key given by `${env.X}` substitution, and each diagnostic.

@@ -1,6 +1,6 @@
 /**
  * The `WebSearch` tool (specs/web-search.md): registration and validation (specs/web-search.md#tool), routing
- * (specs/web-search.md#routing) and the result (specs/web-search.md#result).
+ * (specs/web-search.md#routing) and the tool result (specs/web-search.md#result).
  */
 
 import { isIP } from "node:net";
@@ -289,7 +289,7 @@ function attemptText(attempt: Attempt): string {
     : `${attempt.backend} (no results)`;
 }
 
-/** specs/web-search.md#result-text: the text of a result. */
+/** specs/web-search.md#result-text: the text of a tool result. */
 export function resultText(details: WebSearchDetails): string {
   const n = details.results.length;
   const lines = [
