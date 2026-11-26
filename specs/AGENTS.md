@@ -12,6 +12,7 @@ the conformance rule. This file holds only this repository's differences from it
 ## Differences
 
 - A length counted in characters counts UTF-16 code units.
-- No term registry: every term is used by one spec and defined where it is first used.
+- Domain terms are in `.pi/pi-dent/terms.yaml`, kept with the `Terms` tool; each is defined in
+  `web-search.md`.
 - The backend API facts each backend section relies on, with links and the date checked, are in
   `docs/backends.md`; the spec's normative references name the same documents.

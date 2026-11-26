@@ -1,0 +1,63 @@
+terms:
+  - id: backend
+    label: backend
+    meaning: "One of the search services WebSearch can call, named exa, perplexity, brave, google or duckduckgo."
+    owner: specs/web-search.md
+    group: web search
+    key: shared
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: backend-used
+    label: backend used
+    meaning: "The backend whose answer a WebSearch result reports: the one named, or under auto the first with results, else the last that answered."
+    owner: specs/web-search.md
+    group: web search
+    key: confusable
+    status: active
+    distinguish:
+      - backend
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: failure-reason
+    label: reason
+    meaning: "The text saying why a backend call failed, such as timed out after 15 s or HTTP 429 (rate limited)."
+    owner: specs/web-search.md
+    group: web search
+    key: local
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: key-setting
+    label: key setting
+    meaning: "The webSearch.<backend>.apiKey value of pi-dent.conf, which wins over the backend's environment variables."
+    owner: specs/web-search.md
+    group: web search
+    key: confusable
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: notice
+    label: notice
+    meaning: "A line in a WebSearch result saying how the backend used fell short of the request, such as an ignored recency or results dropped."
+    owner: specs/web-search.md
+    group: web search
+    key: confusable
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: test-seam
+    label: test seam
+    meaning: "The tool factory's options (fetch, env, now) through which tests replace the network, the environment and the clock."
+    owner: specs/web-search.md
+    group: web search
+    key: shared
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
