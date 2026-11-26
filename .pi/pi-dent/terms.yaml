@@ -1,4 +1,16 @@
 terms:
+  - id: auto
+    label: auto
+    meaning: The backend setting that tries each backend with a key in webSearch.order until one has results
+    owner: specs/web-search.md
+    group: web search
+    key: shared
+    status: active
+    distinguish:
+      - backend-setting
+    history:
+      - date: 2026-11-26
+        op: add
   - id: backend
     label: backend
     meaning: "One of the search services WebSearch can call, named exa, perplexity, brave, google or duckduckgo."
@@ -6,6 +18,31 @@ terms:
     group: web search
     key: shared
     status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: backend-call
+    label: backend call
+    meaning: "The requests one backend gets for one search, bounded by one time limit and one body cap"
+    owner: specs/web-search.md
+    group: web search
+    key: confusable
+    status: active
+    distinguish:
+      - backend
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: backend-setting
+    label: backend setting
+    meaning: "What a call searches with: its backend parameter, else webSearch.backend, else auto"
+    owner: specs/web-search.md
+    group: web search
+    key: confusable
+    status: active
+    distinguish:
+      - backend
+      - key-setting
     history:
       - date: 2026-11-26
         op: add
@@ -21,6 +58,62 @@ terms:
     history:
       - date: 2026-11-26
         op: add
+  - id: bot-check
+    label: bot check
+    meaning: "DuckDuckGo's challenge page, served with HTTP 202 instead of results, which fails the call as rate limited"
+    owner: specs/web-search.md
+    group: web search
+    key: shared
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: cleaning
+    label: cleaning
+    meaning: "The steps that turn an untrusted title or snippet into plain text: HTML removed, invisible and control characters stripped, white space collapsed"
+    owner: specs/web-search.md
+    group: web search
+    key: shared
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: diagnostic
+    label: diagnostic
+    meaning: "One message reported to the user about a configuration, discovery, or catalog problem, or about a failure at run time that has no tool result to carry it"
+    owner: "../pi-dent-agent/specs/config-file.md"
+    group: host and configuration
+    key: confusable
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+      - date: 2026-11-26
+        op: update
+  - id: error-message
+    label: error message
+    meaning: "The backend's own explanation read from a failed response's JSON body and appended to the reason"
+    owner: specs/web-search.md
+    group: web search
+    key: local
+    status: active
+    distinguish:
+      - failure-reason
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: extension-instance
+    label: extension instance
+    meaning: "One call of pi-dent's extension factory"
+    owner: "../pi-dent-agent/specs/billing.md"
+    group: host and configuration
+    key: confusable
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+      - date: 2026-11-26
+        op: update
   - id: failure-reason
     label: reason
     meaning: "The text saying why a backend call failed, such as timed out after 15 s or HTTP 429 (rate limited)."
@@ -31,12 +124,82 @@ terms:
     history:
       - date: 2026-11-26
         op: add
+  - id: filtered
+    label: filtered
+    meaning: "Said of a site restriction a backend cannot carry, so the tool drops results from other domains afterwards"
+    owner: specs/web-search.md
+    group: web search
+    key: local
+    status: active
+    distinguish:
+      - native
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: host
+    label: host
+    meaning: The pi process and extension API pi-dent runs in
+    owner: "../pi-dent-agent/specs/config-file.md"
+    group: host and configuration
+    key: confusable
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+      - date: 2026-11-26
+        op: update
+  - id: key
+    label: key
+    meaning: "A backend's API key: its key setting when set, else the first non-empty of its environment variables"
+    owner: specs/web-search.md
+    group: web search
+    key: shared
+    status: active
+    distinguish:
+      - key-setting
+    history:
+      - date: 2026-11-26
+        op: add
   - id: key-setting
     label: key setting
     meaning: "The webSearch.<backend>.apiKey value of pi-dent.conf, which wins over the backend's environment variables."
     owner: specs/web-search.md
     group: web search
     key: confusable
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: layer
+    label: layer
+    meaning: One of the configuration file positions merged into the configuration
+    owner: "../pi-dent-agent/specs/config-file.md"
+    group: host and configuration
+    key: confusable
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+      - date: 2026-11-26
+        op: update
+  - id: link-resolution
+    label: link resolution
+    meaning: The HEAD request that replaces a redirect link by the target in its Location header
+    owner: specs/web-search.md
+    group: web search
+    key: local
+    status: active
+    distinguish:
+      - redirect-link
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: native
+    label: native
+    meaning: "Said of a site or recency restriction that a backend's request itself carries"
+    owner: specs/web-search.md
+    group: web search
+    key: local
     status: active
     history:
       - date: 2026-11-26
@@ -51,9 +214,99 @@ terms:
     history:
       - date: 2026-11-26
         op: add
+  - id: owning-layer
+    label: owning layer
+    meaning: The layer a configuration key is attributed to
+    owner: "../pi-dent-agent/specs/config-file.md"
+    group: host and configuration
+    key: confusable
+    status: active
+    distinguish:
+      - layer
+    history:
+      - date: 2026-11-26
+        op: add
+      - date: 2026-11-26
+        op: update
+  - id: recency-window
+    label: recency window
+    meaning: "The span a recency value stands for: day 1 day, week 7, month 30 and year 365 days"
+    owner: specs/web-search.md
+    group: web search
+    key: local
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: redirect-link
+    label: redirect link
+    meaning: A Google grounding URL on vertexaisearch.cloud.google.com that redirects to the source page
+    owner: specs/web-search.md
+    group: web search
+    key: shared
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: result
+    label: result
+    meaning: "One ranked link a backend returns, made of a title, a URL and a snippet"
+    owner: specs/web-search.md
+    group: web search
+    key: confusable
+    status: active
+    distinguish:
+      - notice
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: snippet
+    label: snippet
+    meaning: "The short text of a result taken from its page, cleaned and cut to 300 characters"
+    owner: specs/web-search.md
+    group: web search
+    key: shared
+    status: active
+    distinguish:
+      - result
+    history:
+      - date: 2026-11-26
+        op: add
   - id: test-seam
     label: test seam
     meaning: "The tool factory's options (fetch, env, now) through which tests replace the network, the environment and the clock."
+    owner: specs/web-search.md
+    group: web search
+    key: shared
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: tool-error
+    label: tool error
+    meaning: A tool result with isError true
+    owner: "../pi-dent-agent/specs/task.md"
+    group: host and configuration
+    key: shared
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: webfetch
+    label: WebFetch
+    meaning: "The tool of pi-dent-web-fetch that fetches one web page and returns it as sanitized Markdown, cached in the working folder"
+    owner: "../pi-dent-web-fetch/specs/web-fetch.md"
+    group: host and configuration
+    key: confusable
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
+      - date: 2026-11-26
+        op: update
+  - id: websearch
+    label: WebSearch
+    meaning: "The tool this extension registers, which searches the web through a backend and returns ranked links and snippets"
     owner: specs/web-search.md
     group: web search
     key: shared

@@ -366,7 +366,7 @@ and be ignored, the rest of `webSearch` still loading:
 | unknown keys in `webSearch` or in a backend object                                             | `<file>: <object> has unknown keys <keys>`                                                  |
 
 `<keys>` are the unknown keys in ascending order joined by `, `, and `<object>` is `webSearch` or
-`webSearch.<backend>`. `<file>` is the file of the layer owning the value (pi-dent-agent
+`webSearch.<backend>`. `<file>` is the file of the value's owning layer (pi-dent-agent
 `specs/config-file.md`, Section 4); unknown keys owned by two files give one diagnostic for each
 file, the global layer's first. A diagnostic MUST NOT contain the value. Each MUST be reported once per extension
 instance, at that `session_start` when the session has a UI, through `notify` at level `warning`
