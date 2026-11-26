@@ -228,6 +228,18 @@ terms:
         op: add
       - date: 2026-11-26
         op: update
+  - id: pi-dent-conf
+    label: pi-dent.conf
+    meaning: "pi-dent's JSONC configuration file, read from the global and the project layer directory and merged deeply"
+    owner: "../pi-dent-agent/specs/config-file.md"
+    group: host and configuration
+    key: shared
+    status: active
+    distinguish:
+      - layer
+    history:
+      - date: 2026-11-26
+        op: add
   - id: recency-window
     label: recency window
     meaning: "The span a recency value stands for: day 1 day, week 7, month 30 and year 365 days"
@@ -260,6 +272,16 @@ terms:
     history:
       - date: 2026-11-26
         op: add
+  - id: root-key
+    label: root key
+    meaning: "A top-level key of pi-dent.conf, owned by the pi-dent spec or sibling package that defines its value"
+    owner: "../pi-dent-agent/specs/config-file.md"
+    group: host and configuration
+    key: confusable
+    status: active
+    history:
+      - date: 2026-11-26
+        op: add
   - id: snippet
     label: snippet
     meaning: "The short text of a result taken from its page, cleaned and cut to 300 characters"
@@ -289,6 +311,19 @@ terms:
     group: host and configuration
     key: shared
     status: active
+    history:
+      - date: 2026-11-26
+        op: add
+  - id: tool-result
+    label: tool result
+    meaning: "The result a tool call returns to the model: its content, details and error flag"
+    owner: "../pi-dent-agent/specs/task.md"
+    group: host and configuration
+    key: confusable
+    status: active
+    distinguish:
+      - result
+      - tool-error
     history:
       - date: 2026-11-26
         op: add
