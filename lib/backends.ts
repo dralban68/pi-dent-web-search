@@ -1,6 +1,6 @@
 /**
- * The backends (specs/web-search.md, Sections 3.3 to 3.7): each one's request and the results
- * read from its response, before the cleaning of Section 5.
+ * The backends (specs/web-search.md#exa, specs/web-search.md#perplexity, specs/web-search.md#brave, specs/web-search.md#google and specs/web-search.md#duckduckgo): each one's request and the results
+ * read from its response, before the cleaning of specs/web-search.md#results.
  */
 
 import { parseHTML } from "linkedom";
@@ -23,7 +23,7 @@ export const REDIRECT_TIMEOUT_MS = 5000;
 const REDIRECT_HOST = "vertexaisearch.cloud.google.com";
 const DUCKDUCKGO_URL = "https://html.duckduckgo.com/html/";
 
-/** A result as the backend gave it; `html` says whether Section 5.1 step 1 applies. */
+/** A result as the backend gave it; `html` says whether specs/web-search.md#cleaning step 1 applies. */
 export interface RawResult {
   readonly title: string;
   readonly url: string;
@@ -48,10 +48,10 @@ export interface BackendAnswer {
 
 export interface Backend {
   readonly name: BackendName;
-  /** Section 3.1: whether `site` and `recency` are sent natively. */
+  /** specs/web-search.md#keys: whether `site` and `recency` are sent natively. */
   readonly nativeSite: boolean;
   readonly nativeRecency: boolean;
-  /** The JSON path of the error message (Section 3.2); empty for none. */
+  /** The JSON path of the error message (specs/web-search.md#requests); empty for none. */
   readonly messagePath: readonly string[];
   search(input: SearchInput, scope: CallScope): Promise<BackendAnswer>;
 }
@@ -238,12 +238,12 @@ function isRedirectLink(url: string): boolean {
   try {
     return new URL(url).hostname === REDIRECT_HOST;
   } catch {
-    // Not a URL: Section 5.2 drops it later.
+    // Not a URL: specs/web-search.md#urls drops it later.
     return false;
   }
 }
 
-/** Section 3.6: redirect links replaced by their targets, all at once, each within 5 s. */
+/** specs/web-search.md#google: redirect links replaced by their targets, all at once, each within 5 s. */
 async function resolveRedirects(
   links: readonly { title: string; url: string }[],
   scope: CallScope,
@@ -285,7 +285,7 @@ async function resolveRedirect(url: string, scope: CallScope): Promise<string | 
     return target.protocol === "http:" || target.protocol === "https:" ? target.href : undefined;
   } catch {
     if (scope.signal?.aborted === true) throw new Cancelled();
-    // Section 3.6: an unresolved link is kept and counted in the notice.
+    // specs/web-search.md#google: an unresolved link is kept and counted in the notice.
     return undefined;
   }
 }
@@ -330,13 +330,13 @@ const duckduckgo: Backend = {
   },
 };
 
-/** Section 3.7: the `uddg` target of a result link, else the resolved link. */
+/** specs/web-search.md#duckduckgo: the `uddg` target of a result link, else the resolved link. */
 function targetOf(href: string): string {
   try {
     const link = new URL(href, DUCKDUCKGO_URL);
     return link.searchParams.get("uddg") ?? link.href;
   } catch {
-    // Section 5.2 drops a result without a URL.
+    // specs/web-search.md#urls drops a result without a URL.
     return "";
   }
 }
@@ -349,7 +349,7 @@ export const BACKENDS: Readonly<Record<BackendName, Backend>> = {
   duckduckgo,
 };
 
-/** Runs one backend call, mapping a stray exception to its failure (Section 3.2). */
+/** Runs one backend call, mapping a stray exception to its failure (specs/web-search.md#requests). */
 export async function callBackend(
   backend: Backend,
   input: SearchInput,

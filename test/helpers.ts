@@ -1,4 +1,4 @@
-/** Shared fixtures: a fake `fetch` for the test seam (Section 2.3), and the call. */
+/** Shared fixtures: a fake `fetch` for the test seam (specs/web-search.md#test-seam), and the call. */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

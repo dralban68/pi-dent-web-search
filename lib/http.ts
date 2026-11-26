@@ -1,5 +1,5 @@
 /**
- * Backend requests (specs/web-search.md, Section 3.2): the User-Agent, the time limit, the
+ * Backend requests (specs/web-search.md#requests): the User-Agent, the time limit, the
  * cancellation, the body cap, and the failure reasons.
  */
 
@@ -13,7 +13,7 @@ const MESSAGE_CHARS = 200;
 
 export type FetchFunction = typeof globalThis.fetch;
 
-/** A backend call that failed; `reason` is the text of Section 3.2. */
+/** A backend call that failed; `reason` is the text of specs/web-search.md#requests. */
 export class BackendFailure extends Error {
   readonly reason: string;
   constructor(reason: string) {
@@ -46,7 +46,7 @@ function userAgent(): string {
 
 export const USER_AGENT = userAgent();
 
-/** Replaces each occurrence of `key` by `[redacted]` (Section 3.1). */
+/** Replaces each occurrence of `key` by `[redacted]` (specs/web-search.md#keys). */
 export function redact(text: string, key: string | undefined): string {
   return key === undefined || key === "" ? text : text.replaceAll(key, "[redacted]");
 }
@@ -152,7 +152,7 @@ export function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    // Section 3.2: a body that is not JSON is an unparsable response.
+    // specs/web-search.md#requests: a body that is not JSON is an unparsable response.
     throw new BackendFailure("unparsable response: the body is not JSON");
   }
 }
@@ -167,7 +167,7 @@ function stringAt(body: unknown, path: readonly string[]): string | undefined {
   return typeof node === "string" ? node : undefined;
 }
 
-/** Section 3.2: the failure for a status outside 200–299, with the backend's message. */
+/** specs/web-search.md#requests: the failure for a status outside 200–299, with the backend's message. */
 export function statusFailure(
   response: HttpResponse,
   messagePath: readonly string[],

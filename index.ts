@@ -10,7 +10,7 @@ import { loadSearchConfig, type SearchConfig } from "./lib/config.ts";
 import { createWebSearchTool } from "./lib/tool.ts";
 
 export default function piDentWebSearch(pi: ExtensionAPI): void {
-  // Read once per extension instance, at its first session_start or first call (Section 7).
+  // Read once per extension instance, at its first session_start or first call (specs/web-search.md#configuration).
   let config: SearchConfig | undefined;
   const load = (): SearchConfig => {
     config ??= loadSearchConfig({ cwd: process.cwd() });

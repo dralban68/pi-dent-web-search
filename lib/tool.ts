@@ -1,6 +1,6 @@
 /**
- * The `WebSearch` tool (specs/web-search.md): registration and validation (Section 2), routing
- * (Section 4) and the result (Section 6).
+ * The `WebSearch` tool (specs/web-search.md): registration and validation (specs/web-search.md#tool), routing
+ * (specs/web-search.md#routing) and the result (specs/web-search.md#result).
  */
 
 import { isIP } from "node:net";
@@ -90,7 +90,7 @@ export interface WebSearchDetails {
   readonly results: readonly SearchResult[];
 }
 
-/** The test seam of Section 2.3. */
+/** The test seam of specs/web-search.md#test-seam. */
 export interface WebSearchOptions {
   readonly fetch?: FetchFunction;
   readonly env?: Environment;
@@ -112,7 +112,7 @@ interface Validated {
   readonly recency: Recency | undefined;
 }
 
-/** Section 2.2: the domain of a `site` value, or `undefined` when it is not one. */
+/** specs/web-search.md#validation: the domain of a `site` value, or `undefined` when it is not one. */
 export function siteDomain(value: string): string | undefined {
   const site = value.trim().toLowerCase();
   if (/[/:@?#\s]/u.test(site)) return undefined;
@@ -150,7 +150,7 @@ function validate(params: WebSearchParams): Validated {
   return { query, count, backend, site, recency };
 }
 
-/** Section 3.1: the backend's key, or `undefined` when it has none. */
+/** specs/web-search.md#keys: the backend's key, or `undefined` when it has none. */
 function keyOf(name: BackendName, config: SearchConfig, env: Environment): string | undefined {
   if (!isKeyed(name)) return undefined;
   const setting = config.keys[name];
@@ -207,7 +207,7 @@ async function run(
   };
 }
 
-/** Runs one call of the tool; `config` is read per Section 7. */
+/** Runs one call of the tool; `config` is read per specs/web-search.md#configuration. */
 export async function runWebSearch(
   params: WebSearchParams,
   config: SearchConfig,
@@ -270,7 +270,7 @@ export async function runWebSearch(
     return result({ ...base, backend: used.backend, tried: others, skipped, ...used.outcome });
   }
   if (tried.length === 0) {
-    // Section 4: with nothing called, every backend of the order was skipped.
+    // specs/web-search.md#routing: with nothing called, every backend of the order was skipped.
     const entries = skipped.flatMap((name) =>
       isKeyed(name) ? [`${name} (${keySources(name)})`] : [],
     );
@@ -289,7 +289,7 @@ function attemptText(attempt: Attempt): string {
     : `${attempt.backend} (no results)`;
 }
 
-/** Section 6.1: the text of a result. */
+/** specs/web-search.md#result-text: the text of a result. */
 export function resultText(details: WebSearchDetails): string {
   const n = details.results.length;
   const lines = [
@@ -327,7 +327,7 @@ function isDetails(value: unknown): value is WebSearchDetails {
   );
 }
 
-/** Builds the tool (Section 2.3); `config` returns the configuration read per Section 7. */
+/** Builds the tool (specs/web-search.md#test-seam); `config` returns the configuration read per specs/web-search.md#configuration. */
 export function createWebSearchTool(
   config: () => SearchConfig,
   options: WebSearchOptions = {},

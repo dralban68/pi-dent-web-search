@@ -16,7 +16,7 @@ and `details` (structured data). An error thrown by `execute` reaches the model 
 carrying the error's message. Optional `renderCall` and `renderResult` functions draw the call and
 its result in the UI. The host fires `session_start` when a session starts.
 
-A backend is one of the search services of Section 3, named by its backend name: `exa`,
+A backend is one of the search services of [backends](#backends), named by its backend name: `exa`,
 `perplexity`, `brave`, `google` or `duckduckgo`.
 
 ## 2. Tool {#tool}
@@ -25,13 +25,13 @@ A backend is one of the search services of Section 3, named by its backend name:
 
 The extension MUST register exactly one tool, with `name` `WebSearch` and `label` `Web Search`.
 
-| Parameter | Type    | Required | Default                                      | Meaning                                        |
-| --------- | ------- | -------- | -------------------------------------------- | ---------------------------------------------- |
-| `query`   | string  | yes      |                                              | What to search for                             |
-| `count`   | integer | no       | `5`                                          | The most results to return, 1 to 20 inclusive  |
-| `backend` | string  | no       | `webSearch.backend` (Section 7), else `auto` | A backend name, or `auto` (Section 4)          |
-| `site`    | string  | no       |                                              | Restrict results to one domain (Section 5.3)   |
-| `recency` | string  | no       |                                              | `day`, `week`, `month` or `year` (Section 3.1) |
+| Parameter | Type    | Required | Default                                                            | Meaning                                                           |
+| --------- | ------- | -------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `query`   | string  | yes      |                                                                    | What to search for                                                |
+| `count`   | integer | no       | `5`                                                                | The most results to return, 1 to 20 inclusive                     |
+| `backend` | string  | no       | `webSearch.backend` ([configuration](#configuration)), else `auto` | A backend name, or `auto` ([routing](#routing))                   |
+| `site`    | string  | no       |                                                                    | Restrict results to one domain ([site](#site))                    |
+| `recency` | string  | no       |                                                                    | `day`, `week`, `month` or `year` ([keys and capabilities](#keys)) |
 
 The schema MUST declare `count` as an integer with `minimum: 1` and `maximum: 20`, and `backend`
 and `recency` as string enumerations of the values above.
@@ -65,27 +65,27 @@ The library MUST provide a factory that builds the tool from these options:
 | `env`   | a map of environment variable names to values       | the process environment, read at each call |
 | `now`   | `() => number`, milliseconds since the Unix epoch   | `Date.now`                                 |
 
-Every request of Section 3 MUST go through `fetch`; `env` is the environment of Section 3.1; `now`
-is the clock of Section 3.3. `index.ts` MUST call the factory with no option, and the extension
+Every request of [backends](#backends) MUST go through `fetch`; `env` is the environment of [keys and capabilities](#keys); `now`
+is the clock of [Exa](#exa). `index.ts` MUST call the factory with no option, and the extension
 MUST NOT set any option from a tool parameter, an environment variable or a configuration key.
 
 ## 3. Backends {#backends}
 
 ### 3.1 Keys and capabilities {#keys}
 
-| Backend      | Key setting (Section 7)       | Environment fallback, in order     | `site`         | `recency` |
-| ------------ | ----------------------------- | ---------------------------------- | -------------- | --------- |
-| `exa`        | `webSearch.exa.apiKey`        | `EXA_API_KEY`                      | native         | native    |
-| `perplexity` | `webSearch.perplexity.apiKey` | `PERPLEXITY_API_KEY`               | native         | native    |
-| `brave`      | `webSearch.brave.apiKey`      | `BRAVE_API_KEY`                    | native         | native    |
-| `google`     | `webSearch.google.apiKey`     | `GEMINI_API_KEY`, `GOOGLE_API_KEY` | filtered (5.3) | ignored   |
-| `duckduckgo` | none                          | none                               | native         | ignored   |
+| Backend      | Key setting ([configuration](#configuration)) | Environment fallback, in order     | `site`                   | `recency` |
+| ------------ | --------------------------------------------- | ---------------------------------- | ------------------------ | --------- |
+| `exa`        | `webSearch.exa.apiKey`                        | `EXA_API_KEY`                      | native                   | native    |
+| `perplexity` | `webSearch.perplexity.apiKey`                 | `PERPLEXITY_API_KEY`               | native                   | native    |
+| `brave`      | `webSearch.brave.apiKey`                      | `BRAVE_API_KEY`                    | native                   | native    |
+| `google`     | `webSearch.google.apiKey`                     | `GEMINI_API_KEY`, `GOOGLE_API_KEY` | filtered ([site](#site)) | ignored   |
+| `duckduckgo` | none                                          | none                               | native                   | ignored   |
 
 A backend's key is its key setting when set, else the first of its environment variables whose
 value is not empty after trimming, trimmed. A backend has a key when this yields one;
 `duckduckgo` needs none and is always usable. A key MUST NOT appear in the result's text or
 details, in a tool error, in a diagnostic or in a notification: wherever a backend's reply text is
-copied into a failure reason (3.2), each occurrence of the key in it MUST be replaced by
+copied into a failure reason ([requests and failures](#requests)), each occurrence of the key in it MUST be replaced by
 `[redacted]` first.
 
 Native means the backend's request carries the restriction as its section states. For `recency`
@@ -95,13 +95,13 @@ the windows are `day` 1 day, `week` 7 days, `month` 30 days and `year` 365 days,
 
 ### 3.2 Requests and failures {#requests}
 
-Every backend request of Sections 3.3 to 3.7 MUST carry the header
+Every backend request of [Exa](#exa), [Perplexity](#perplexity), [Brave](#brave), [Google](#google) and [DuckDuckGo](#duckduckgo) MUST carry the header
 `User-Agent: pi-dent-web-search/<version> (+<homepage>)`, both from `package.json`, and `Accept`
-with the media type its section names; Section 3.6 states the headers of a link resolution. The key travels
+with the media type its section names; [Google](#google) states the headers of a link resolution. The key travels
 only in the header its section names, never in a URL.
 
 A backend call MUST end within 15000 ms, counted from its first request to the last byte of its
-last response body; Google's link resolution (3.6) has its own limit. A response body MUST NOT
+last response body; Google's link resolution ([Google](#google)) has its own limit. A response body MUST NOT
 exceed 2097152 bytes, counted after content decoding as received; on the first byte past the cap
 the tool stops reading. An aborted signal stops the call at once; the tool error is
 `WebSearch: cancelled`, whichever backend was running, and no further backend is tried.
@@ -122,7 +122,7 @@ In a body of the required shape, a result field a section names that is not a st
 the empty string, and an array element that is not an object gives no result.
 
 `<message>` is the error message the backend's section names, read from a JSON body, then cleaned
-as a title is (5.1), keys redacted (3.1), and cut to its first 200 characters followed by `…` when
+as a title is ([cleaning](#cleaning)), keys redacted ([keys and capabilities](#keys)), and cut to its first 200 characters followed by `…` when
 longer. The reason's numbers are derived from the limits above.
 
 ### 3.3 Exa {#exa}
@@ -177,7 +177,7 @@ Google results come from the Gemini API's grounding with Google Search; the Cust
 is not used (it is closed to new customers, [Google CSE]).
 
 `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`, `<model>`
-being `webSearch.google.model` (Section 7), else `gemini-3.5-flash-lite`, percent-encoded as a
+being `webSearch.google.model` ([configuration](#configuration)), else `gemini-3.5-flash-lite`, percent-encoded as a
 path segment; header `x-goog-api-key: <key>`, `Content-Type: application/json`,
 `Accept: application/json`, and the body
 `{"contents":[{"parts":[{"text":"Search the web for: <query>"}]}],"tools":[{"google_search":{}}]}`,
@@ -191,7 +191,7 @@ message is the body's `error.message`.
 
 A `web.uri` whose host is `vertexaisearch.cloud.google.com` is a redirect link to the source. The
 tool MUST resolve each such link, all at once after the backend call, by a `HEAD` request that
-does not follow redirects, carries the `User-Agent` of Section 3.2 and no key, and ends within
+does not follow redirects, carries the `User-Agent` of [requests and failures](#requests) and no key, and ends within
 5000 ms. When the status is 300–399 and `Location` is an absolute `http` or `https` URL, that URL
 replaces the link. Otherwise the link is kept, and the result carries the notice
 `Google: <n> result links could not be resolved and point to Google's redirect service.`, `<n>`
@@ -223,12 +223,12 @@ The backend setting of a call is its `backend` parameter, else `webSearch.backen
 A backend name chooses that backend, without fallback. When it has no key, the tool error is
 `WebSearch: <backend> has no API key; set <key setting> or <variables>`, `<variables>` being its
 environment variables joined by `or`. When its call fails, the tool error is
-`WebSearch: <backend> failed: <reason>`. When it answers with no result after Section 5, the
+`WebSearch: <backend> failed: <reason>`. When it answers with no result after [results](#results), the
 result has no results.
 
-`auto` goes through `webSearch.order` (Section 7) in order. A backend without a key is skipped. The
+`auto` goes through `webSearch.order` ([configuration](#configuration)) in order. A backend without a key is skipped. The
 others are called one at a time: a call that fails is recorded as failed with its reason, a call
-that answers with no result after Section 5 is recorded as having no results, and the first call
+that answers with no result after [results](#results) is recorded as having no results, and the first call
 that answers with at least one result ends the search; its backend is the backend used. When the
 order ends:
 
@@ -255,7 +255,7 @@ Every title and snippet is untrusted text. Each MUST be, in order:
 3. collapsed: each run of White_Space characters [Unicode] becomes one U+0020, and the text is
    trimmed.
 
-DuckDuckGo's titles and snippets, already text of a parsed document (3.7), skip step 1.
+DuckDuckGo's titles and snippets, already text of a parsed document ([DuckDuckGo](#duckduckgo)), skip step 1.
 
 An empty title becomes `(untitled)`. A snippet longer than 300 characters is cut: to its first 300
 characters, shortened by one when the cut would split a surrogate pair, then to the last U+0020 in
@@ -274,8 +274,8 @@ is dropped. When results are dropped by this section, the result carries the not
 ### 5.3 Site {#site}
 
 When `site` is given, a result whose URL's host is not the domain and does not end with `.` and
-the domain is dropped, after Section 5.2, for every backend. For a backend marked filtered in
-Section 3.1 the result carries the notice
+the domain is dropped, after [URLs](#urls), for every backend. For a backend marked filtered in
+[keys and capabilities](#keys) the result carries the notice
 `Site: <backend> cannot restrict a search to <site>; its results were filtered afterwards, <n> dropped.`;
 for the others, when `<n>` is above 0, the notice `Site: dropped <n> results outside <site>.`
 
@@ -301,10 +301,10 @@ To read a page, call the WebFetch tool with its URL.
 ```
 
 `<n>` is the number of results, and `results` is `result` when it is 1. `<query>` is the query as
-a JSON string. `<backend>` is the backend used (Section 4). The `Tried:` line lists, in call order,
+a JSON string. `<backend>` is the backend used ([routing](#routing)). The `Tried:` line lists, in call order,
 each backend called other than the backend used, as `<backend> failed (<reason>)` or
 `<backend> (no results)`. The `Skipped` line lists the backends `auto` skipped, in order. Notices
-come from Sections 3.1, 3.6, 5.2 and 5.3, for the backend used only.
+come from [keys and capabilities](#keys), [Google](#google), [URLs](#urls) and [site](#site), for the backend used only.
 
 `<results>` is `No results.` when there are none; otherwise each result is three lines, the third
 omitted when its snippet is empty, and results are separated by one empty line:
@@ -344,8 +344,8 @@ This specification contributes the root key `webSearch` to pi-dent's configurati
 | `webSearch.perplexity`       | object, optional           | Holds `apiKey`                                                                           |
 | `webSearch.brave`            | object, optional           | Holds `apiKey`                                                                           |
 | `webSearch.google`           | object, optional           | Holds `apiKey` and `model`                                                               |
-| `webSearch.<backend>.apiKey` | string, optional           | The backend's key (Section 3.1)                                                          |
-| `webSearch.google.model`     | string, optional           | The Gemini model of Section 3.6                                                          |
+| `webSearch.<backend>.apiKey` | string, optional           | The backend's key ([keys and capabilities](#keys))                                       |
+| `webSearch.google.model`     | string, optional           | The Gemini model of [Google](#google)                                                    |
 
 A key setting can name an environment variable through substitution, for example
 `"apiKey": "${env.MY_EXA_KEY}"` (pi-dent-agent `specs/config-file.md`, Section 7).
@@ -375,13 +375,13 @@ as `pi-dent-web-search: <message>`. A string value is used trimmed.
 ## 8. Tests {#tests}
 
 The repository's tests MUST NOT reach the internet: every backend call goes to a fake `fetch`
-through the seam of Section 2.3, with `env` set. For each backend they MUST cover the request
+through the [test seam](#test-seam), with `env` set. For each backend they MUST cover the request
 (method, URL, headers, body; the key in its header and absent from the URL, the result's text and
 details), the parsing of a realistic response fixture, a body of the wrong shape failing with
 `unparsable response`, and an HTTP 429 failing with `HTTP 429 (rate limited)`. Routing tests MUST
 cover the `auto` order, skipping backends without a key, a failure followed by the next backend and
 reported in `Tried:`, a backend named explicitly failing as a tool error, and no usable backend.
-Parameter tests MUST cover each check of Section 2.2, and `site` and `recency` sent natively,
+Parameter tests MUST cover each check of [validation](#validation), and `site` and `recency` sent natively,
 filtered and ignored with their notices. Cleaning tests MUST hide the string `INJECTION` with
 zero-width and bidi characters in a title and a snippet and assert that the result holds the
 plain text and none of those characters, and MUST cover an HTML tag in a snippet, a non-http URL
@@ -408,7 +408,7 @@ environment fallback, a key given by `${env.X}` substitution, and each diagnosti
 
 ## 10. Specification gaps {#gaps}
 
-- DuckDuckGo's results page is undocumented: the markup of Section 3.7, its `no-results` marker
+- DuckDuckGo's results page is undocumented: the markup of [DuckDuckGo](#duckduckgo), its `no-results` marker
   and the bot check's signals are observed from other clients, not specified by DuckDuckGo.
 - That Google's redirect links answer a `HEAD` with a redirect to the source is observed, not
   documented by Google.
@@ -417,5 +417,5 @@ environment fallback, a key given by `${env.X}` substitution, and each diagnosti
 - After a DuckDuckGo bot check, later calls still try DuckDuckGo; nothing waits or backs off.
 - Character references are decoded once, so a doubly encoded tag stays as text.
 - Two calls at once run independently; backends' rate limits are shared between them.
-- Brave's `site:` operator and DuckDuckGo's can be ignored by the service; Section 5.3 drops what
+- Brave's `site:` operator and DuckDuckGo's can be ignored by the service; [site](#site) drops what
   they let through.

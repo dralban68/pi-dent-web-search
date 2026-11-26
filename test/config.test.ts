@@ -1,4 +1,4 @@
-/** specs/web-search.md, Sections 2.1, 3.1 and 7: configuration, key sources and the wiring. */
+/** specs/web-search.md#registration, specs/web-search.md#keys and specs/web-search.md#configuration: configuration, key sources and the wiring. */
 
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";

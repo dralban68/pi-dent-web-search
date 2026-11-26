@@ -1,4 +1,4 @@
-/** Cleaning, URLs, site and count (specs/web-search.md, Section 5). */
+/** Cleaning, URLs, site and count (specs/web-search.md#results). */
 
 import type { RawResult } from "./backends.ts";
 import { cleanHtmlText, cleanLine, cutSnippet } from "./text.ts";
@@ -21,13 +21,13 @@ export interface ProcessOptions {
   readonly count: number;
 }
 
-/** The serialised URL when it is absolute `http` or `https` (Section 5.2). */
+/** The serialised URL when it is absolute `http` or `https` (specs/web-search.md#urls). */
 function httpUrl(text: string): URL | undefined {
   try {
     const url = new URL(text);
     return url.protocol === "http:" || url.protocol === "https:" ? url : undefined;
   } catch {
-    // Section 5.2: a result whose URL does not parse is dropped and counted.
+    // specs/web-search.md#urls: a result whose URL does not parse is dropped and counted.
     return undefined;
   }
 }

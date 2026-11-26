@@ -1,4 +1,4 @@
-/** Backend names, key sources and recency windows (specs/web-search.md, Sections 3.1 and 7). */
+/** Backend names, key sources and recency windows (specs/web-search.md#keys and specs/web-search.md#configuration). */
 
 export const BACKEND_NAMES = ["exa", "perplexity", "brave", "google", "duckduckgo"] as const;
 export type BackendName = (typeof BACKEND_NAMES)[number];
@@ -41,7 +41,7 @@ export function isRecency(value: unknown): value is Recency {
   return typeof value === "string" && RECENCIES.some((recency) => recency === value);
 }
 
-/** `<key setting> or <variables>`, as Section 4's errors name what to configure. */
+/** `<key setting> or <variables>`, as the routing errors name what to configure (specs/web-search.md#routing). */
 export function keySources(name: KeyedBackend): string {
   return [`webSearch.${name}.apiKey`, ...KEY_VARIABLES[name]].join(" or ");
 }

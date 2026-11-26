@@ -1,4 +1,4 @@
-/** specs/web-search.md, Sections 5.1 and 5.2: untrusted text cleaned, URLs checked and deduplicated. */
+/** specs/web-search.md#cleaning and specs/web-search.md#urls: untrusted text cleaned, URLs checked and deduplicated. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

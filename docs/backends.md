@@ -1,6 +1,6 @@
 # Backend API facts
 
-Non-normative. What `specs/web-search.md`, Section 3 relies on for each backend, as read in each
+Non-normative. What [web-search.md, backends](../specs/web-search.md#backends) relies on for each backend, as read in each
 provider's official documentation on 2026-11-26. The spec holds the rules; this note holds the
 evidence. Recheck a backend here before changing its section.
 

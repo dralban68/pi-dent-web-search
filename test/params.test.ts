@@ -1,4 +1,4 @@
-/** specs/web-search.md, Sections 2.2, 3.1, 5.3 and 5.4: parameters, site and recency. */
+/** specs/web-search.md#validation, specs/web-search.md#keys, specs/web-search.md#site and specs/web-search.md#order-and-count: parameters, site and recency. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

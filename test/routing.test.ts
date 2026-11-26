@@ -1,4 +1,4 @@
-/** specs/web-search.md, Section 4 and Section 6.1: choosing backends, fallback and the text. */
+/** specs/web-search.md#routing and specs/web-search.md#result-text: choosing backends, fallback and the text. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

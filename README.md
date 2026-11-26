@@ -57,7 +57,7 @@ can also set it under the `webSearch` key of `pi-dent.conf` (`~/.pi/pi-dent/`, o
 }
 ```
 
-All settings are in `specs/web-search.md`, Section 7. The extension requires Node 26 or later.
+All settings are in [web-search.md, configuration](specs/web-search.md#configuration). The extension requires Node 26 or later.
 
 ## Documentation
 

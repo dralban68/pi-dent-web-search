@@ -1,7 +1,7 @@
 /**
- * The configuration of pi-dent-web-search (specs/web-search.md, Section 7): the root key
- * `webSearch` of pi-dent's layered `pi-dent.conf`, read as pi-dent-agent `specs/config-file.md`,
- * Sections 1, 2, 3 and 7, specify. A layer whose read or parse fails is dropped without a
+ * The configuration of pi-dent-web-search (specs/web-search.md#configuration): the root key
+ * `webSearch` of pi-dent's layered `pi-dent.conf`, read as pi-dent-agent
+ * `specs/config-file.md`, Sections 1, 2, 3 and 7, specify. A layer whose read or parse fails is dropped without a
  * diagnostic from this extension: pi-dent reports it.
  *
  * The layer reader (parsing, substitution, merge, attribution) is copied from pi-dent-web
@@ -262,7 +262,7 @@ export function resolveConfig(layers: {
   return { ...backend, ...order, keys, ...googleModel, diagnostics };
 }
 
-/** Both layers read, parsed and resolved; called once per extension instance (Section 7). */
+/** Both layers read, parsed and resolved; called once per extension instance (specs/web-search.md#configuration). */
 export function loadSearchConfig(dependencies: ConfigDependencies): SearchConfig {
   const homeDir = dependencies.homeDir ?? homedir();
   const env = dependencies.env ?? process.env;
@@ -279,7 +279,7 @@ function readText(path: string): string | undefined {
   try {
     return readFileSync(path, "utf8");
   } catch {
-    // Section 7: a layer that cannot be read is dropped; pi-dent reports it.
+    // specs/web-search.md#configuration: a layer that cannot be read is dropped; pi-dent reports it.
     return undefined;
   }
 }

@@ -1,4 +1,4 @@
-/** specs/web-search.md, Sections 3.2 to 3.7: each backend's request, parsing and failures. */
+/** specs/web-search.md#requests, specs/web-search.md#exa, specs/web-search.md#perplexity, specs/web-search.md#brave, specs/web-search.md#google and specs/web-search.md#duckduckgo: each backend's request, parsing and failures. */
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

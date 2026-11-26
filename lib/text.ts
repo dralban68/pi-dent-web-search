@@ -1,8 +1,8 @@
 /**
- * Text cleaning (specs/web-search.md, Section 5.1).
+ * Text cleaning (specs/web-search.md#cleaning).
  *
- * The character classes are copied from pi-dent-web `lib/text.ts` (specs/web-fetch.md,
- * Section 6.4), MIT licensed, same copyright holder.
+ * The character classes are copied from pi-dent-web `lib/text.ts`, MIT licensed, same copyright
+ * holder (pi-dent-web `specs/web-fetch.md`, Section 6.4).
  */
 
 import { parseHTML } from "linkedom";
@@ -30,12 +30,12 @@ export function cleanLine(text: string): string {
   return text.replace(INVISIBLE, "").replace(WHITE_SPACE, " ").trim();
 }
 
-/** All of Section 5.1 for a string from a JSON body. */
+/** All of specs/web-search.md#cleaning for a string from a JSON body. */
 export function cleanHtmlText(text: string): string {
   return cleanLine(stripHtml(text));
 }
 
-/** Section 5.1: a snippet past the limit cut at a word boundary, with `…`. */
+/** specs/web-search.md#cleaning: a snippet past the limit cut at a word boundary, with `…`. */
 export function cutSnippet(snippet: string): string {
   if (snippet.length <= SNIPPET_CHARS) return snippet;
   const code = snippet.charCodeAt(SNIPPET_CHARS - 1);
