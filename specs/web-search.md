@@ -4,7 +4,8 @@
 
 This spec defines the `WebSearch` tool that the pi-dent-web-search extension registers: its
 parameters, the search backends and how each is called, how a backend is chosen and when the next
-one is tried, how results are cleaned, the configuration, and the tool result. The tool returns
+one is tried, how results are cleaned, the configuration, the tool result, and the dependency rules the
+published package installs under. The tool returns
 ranked links and snippets only: it never returns an answer a model wrote, and it never fetches a
 result page.
 
@@ -388,10 +389,31 @@ filtered and ignored with their notices. Result cleaning tests MUST hide the str
 zero-width and bidi characters in a title and a snippet and assert that the tool result holds the
 plain text and none of those characters, and MUST cover an HTML tag in a snippet, a non-http URL
 dropped and a duplicate URL dropped. Configuration tests MUST cover the two layers, the
-environment fallback, a key given by `${env.X}` substitution, and each diagnostic.
+environment fallback, a key given by `${env.X}` substitution, and each diagnostic. The package
+tests MUST load the entry through the host's extension loader from a staging directory that holds
+the published files with only the `dependencies` symlinked into `node_modules`, and MUST assert
+that the loader reports no errors and one extension.
 
-## 9. Normative references {#normative-references}
+## 9. Package {#package}
 
+The extension is published to npm as `pi-dent-web-search` and loads through the entry
+`./index.ts` declared under `pi.extensions` in its `package.json`. The host installs a package's
+`dependencies`; its `devDependencies` and `peerDependencies` are not installed, and the packages
+`@earendil-works/pi-ai`, `@earendil-works/pi-agent-core`, `@earendil-works/pi-coding-agent`,
+`@earendil-works/pi-tui` and `typebox` are host-provided: the host supplies them itself
+[Pi packages]. Every module the entry loads MUST import, besides relative modules and Node
+builtins, only a package in `dependencies` or a host-provided package through its root or a
+subpath the host provides. A host-provided package MUST be declared in `peerDependencies`, with
+the range `*`, and MUST NOT be declared in `dependencies`. Installing the package with only its `dependencies` present in `node_modules`
+and loading the entry through the host's extension loader MUST register the extension with no
+load error.
+
+## 10. Normative references {#normative-references}
+
+- [Pi packages] Pi packages documentation: which packages the host provides, and that it installs
+  a package's `dependencies` but not its `devDependencies` or `peerDependencies`,
+  https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md,
+  read 2026-11-28.
 - [WHATWG URL] URL Living Standard: URL parsing, the host parser and serialisation.
 - [HTML] HTML Living Standard: parsing a document and a fragment, and `textContent`.
 - [Unicode] The Unicode Standard: general categories Cc and Cf, and the White_Space property.
@@ -408,7 +430,7 @@ environment fallback, a key given by `${env.X}` substitution, and each diagnosti
 - [DuckDuckGo syntax] DuckDuckGo help, Search syntax (`site:`),
   https://duckduckgo.com/duckduckgo-help-pages/results/syntax, read 2026-11-26.
 
-## 10. Specification gaps {#gaps}
+## 11. Specification gaps {#gaps}
 
 - DuckDuckGo's results page is undocumented: the markup of [DuckDuckGo](#duckduckgo), its `no-results` marker
   and the bot check's signals are observed from other clients, not specified by DuckDuckGo.
