@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -7,8 +15,9 @@ import { discoverAndLoadExtensions } from "@earendil-works/pi-coding-agent";
 import { fileURLToPath } from "node:url";
 
 /**
- * Package manifest of specs/web-search.md#package: what the host installs, what it provides, and
- * that the entry loads with the development and peer dependencies absent.
+ * Package manifest of specs/web-search.md#package: what the host installs, what it provides, that
+ * every bare runtime import names a dependency or a peer, and that the entry loads with the
+ * development and peer dependencies absent.
  */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -32,6 +41,65 @@ test("host-provided packages are peers with the range *, never dependencies", ()
     assert.equal(manifest.dependencies[name], undefined, `${name} is a dependency`);
     assert.equal(manifest.peerDependencies[name], "*", `${name} is not a peer with range *`);
   }
+});
+
+/** The entry module and the runtime modules it loads (specs/web-search.md#package). */
+function runtimeFiles(): string[] {
+  const files = ["index.ts"];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith(".ts")) files.push(path);
+    }
+  };
+  walk("lib");
+  return files;
+}
+
+const FROM = /\bfrom\s*(["'])([^"']+)\1/g;
+const DYNAMIC = /\bimport\s*\(\s*(["'])([^"']+)\1\s*\)/g;
+const SIDE_EFFECT = /\bimport\s*(["'])([^"']+)\1/g;
+const TYPE_ONLY = /\b(?:import|export)\s+type[\s\S]*?from\s*(["'])[^"']*\1\s*;?/g;
+
+/** The bare specifiers of the source's runtime imports: no `node:` builtins, no relative paths. */
+function bareImports(source: string): string[] {
+  const scanned = source.replace(TYPE_ONLY, "");
+  const found: string[] = [];
+  for (const pattern of [FROM, DYNAMIC, SIDE_EFFECT]) {
+    for (const match of scanned.matchAll(pattern)) {
+      const specifier = match[2];
+      if (specifier !== undefined && !/^(?:node:|\.{1,2}\/)/.test(specifier)) {
+        found.push(specifier);
+      }
+    }
+  }
+  return [...new Set(found)];
+}
+
+/** The package a bare specifier names: `@scope/name` keeps its first two segments. */
+function packageName(specifier: string): string {
+  const [first = "", second = ""] = specifier.split("/");
+  return first.startsWith("@") ? `${first}/${second}` : first;
+}
+
+test("every bare runtime import names a dependency or a peer", () => {
+  // specs/web-search.md#package: the entry's modules import only packages in dependencies or
+  // host-provided packages (peers). The host install omits devDependencies, so a development-only
+  // import fails on a clean install even where the staged load test's closure reaches it.
+  let scanned = 0;
+  for (const file of runtimeFiles()) {
+    const source = readFileSync(join(root, file), "utf8");
+    for (const specifier of bareImports(source)) {
+      scanned += 1;
+      const name = packageName(specifier);
+      assert.ok(
+        name in manifest.dependencies || name in manifest.peerDependencies,
+        `${file}: ${specifier} — ${name} is neither a dependency nor a peer`,
+      );
+    }
+  }
+  assert.ok(scanned > 0, "the import scan matched nothing: its patterns are broken");
 });
 
 test("the entry module loads with only the dependencies installed", async (t) => {

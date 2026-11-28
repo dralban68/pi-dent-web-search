@@ -392,7 +392,10 @@ dropped and a duplicate URL dropped. Configuration tests MUST cover the two laye
 environment fallback, a key given by `${env.X}` substitution, and each diagnostic. The package
 tests MUST load the entry through the host's extension loader from a staging directory that holds
 the published files with only the `dependencies` symlinked into `node_modules`, and MUST assert
-that the loader reports no errors and one extension.
+that the loader reports no errors and one extension. They MUST also scan every runtime import of
+the entry module and the modules it loads and assert that each bare import — any specifier that
+is not a `node:` builtin or a relative path — names a package in `dependencies` or
+`peerDependencies`.
 
 ## 9. Package {#package}
 
