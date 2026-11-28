@@ -1,6 +1,6 @@
 {
   "name": "pi-dent-web-search",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "A pi extension whose WebSearch tool searches the web through Exa, Perplexity, Brave, Google (Gemini grounding) or DuckDuckGo and returns ranked links and snippets",
   "keywords": [
     "pi-extension",
