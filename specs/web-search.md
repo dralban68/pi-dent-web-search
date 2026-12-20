@@ -357,7 +357,7 @@ The extension MUST read the configuration as pi-dent-agent `specs/config-file.md
 3 and 7, specify it, once per extension instance, at its first `session_start`, or at its first
 call when no `session_start` came before; a layer those sections drop is dropped without a
 diagnostic from this extension. The global layer is `pi-dent.conf` in pi-dent's global
-directory (pi-dent-agent `specs/config-file.md#pi-dent-dir`): the value of the environment
+directory (pi-dent-agent `specs/config-file.md`, section id `pi-dent-dir`): the value of the environment
 variable `PI_DENT_DIR`, used verbatim, when it holds a character other than whitespace, and
 `~/.pi/pi-dent` when it is unset, empty or whitespace-only; the project layer stays `<cwd>/.pi/pi-dent/pi-dent.conf`.
 Each value below that is invalid MUST produce its one diagnostic
