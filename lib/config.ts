@@ -57,9 +57,9 @@ export function layerPaths(
 ): { global: string; project: string } {
   const stateDir = env.PI_DENT_DIR;
   return {
-    // specs/web-search.md#configuration: PI_DENT_DIR, verbatim, names the global directory when set.
+    // specs/web-search.md#configuration: PI_DENT_DIR, verbatim, unless unset or blank.
     global: join(
-      stateDir !== undefined && stateDir !== "" ? stateDir : join(homeDir, ".pi", "pi-dent"),
+      stateDir !== undefined && stateDir.trim() !== "" ? stateDir : join(homeDir, ".pi", "pi-dent"),
       "pi-dent.conf",
     ),
     project: join(cwd, ".pi", "pi-dent", "pi-dent.conf"),
