@@ -356,7 +356,10 @@ A key setting can name an environment variable through substitution, for example
 The extension MUST read the configuration as pi-dent-agent `specs/config-file.md`, Sections 1, 2,
 3 and 7, specify it, once per extension instance, at its first `session_start`, or at its first
 call when no `session_start` came before; a layer those sections drop is dropped without a
-diagnostic from this extension. Each value below that is invalid MUST produce its one diagnostic
+diagnostic from this extension. The global layer is `pi-dent.conf` in pi-dent's global
+directory: the value of the environment variable `PI_DENT_DIR`, used verbatim, when it is set and
+not empty, and `~/.pi/pi-dent` otherwise; the project layer stays `<cwd>/.pi/pi-dent/pi-dent.conf`.
+Each value below that is invalid MUST produce its one diagnostic
 and be ignored, the rest of `webSearch` still loading:
 
 | Invalid value                                                                                  | Diagnostic                                                                                  |
@@ -389,7 +392,7 @@ filtered and ignored with their notices. Result cleaning tests MUST hide the str
 zero-width and bidi characters in a title and a snippet and assert that the tool result holds the
 plain text and none of those characters, and MUST cover an HTML tag in a snippet, a non-http URL
 dropped and a duplicate URL dropped. Configuration tests MUST cover the two layers, the
-environment fallback, a key given by `${env.X}` substitution, and each diagnostic. The package
+global directory from `PI_DENT_DIR` set and from it unset or empty, the environment fallback, a key given by `${env.X}` substitution, and each diagnostic. The package
 tests MUST load the entry through the host's extension loader from a staging directory that holds
 the published files with only the `dependencies` symlinked into `node_modules`, and MUST assert
 that the loader reports no errors and one extension. They MUST also scan every runtime import of
