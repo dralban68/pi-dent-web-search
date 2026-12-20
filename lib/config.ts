@@ -10,7 +10,7 @@
 
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { parseTree, type Node, type ParseError } from "jsonc-parser";
 
 import {
@@ -57,9 +57,11 @@ export function layerPaths(
 ): { global: string; project: string } {
   const stateDir = env.PI_DENT_DIR;
   return {
-    // specs/web-search.md#configuration: PI_DENT_DIR, verbatim, unless unset or blank.
+    // specs/web-search.md#configuration: PI_DENT_DIR unless unset or blank.
     global: join(
-      stateDir !== undefined && stateDir.trim() !== "" ? stateDir : join(homeDir, ".pi", "pi-dent"),
+      stateDir !== undefined && stateDir.trim() !== ""
+        ? resolve(stateDir)
+        : join(homeDir, ".pi", "pi-dent"),
       "pi-dent.conf",
     ),
     project: join(cwd, ".pi", "pi-dent", "pi-dent.conf"),

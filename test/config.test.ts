@@ -104,6 +104,13 @@ test("7 PI_DENT_DIR names the global directory verbatim when set", () => {
   assert.deepEqual(config, { backend: "brave", keys: {}, diagnostics: [] });
 });
 
+test("7 a relative PI_DENT_DIR resolves against the process cwd, not the session cwd", () => {
+  assert.equal(
+    layerPaths("/work", "/home/u", { PI_DENT_DIR: "rel/pd" }).global,
+    join(process.cwd(), "rel", "pd", "pi-dent.conf"),
+  );
+});
+
 test("7 the global directory is ~/.pi/pi-dent when PI_DENT_DIR is unset, empty or blank", () => {
   for (const env of [{}, { PI_DENT_DIR: "" }, { PI_DENT_DIR: " \t" }]) {
     assert.equal(layerPaths("/work", "/home/u", env).global, "/home/u/.pi/pi-dent/pi-dent.conf");
