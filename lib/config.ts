@@ -50,9 +50,18 @@ export interface ConfigDependencies {
   readonly readFile?: (path: string) => string | undefined;
 }
 
-export function layerPaths(cwd: string, homeDir: string): { global: string; project: string } {
+export function layerPaths(
+  cwd: string,
+  homeDir: string,
+  env: Environment,
+): { global: string; project: string } {
+  const stateDir = env.PI_DENT_DIR;
   return {
-    global: join(homeDir, ".pi", "pi-dent", "pi-dent.conf"),
+    // specs/web-search.md#configuration: PI_DENT_DIR, verbatim, names the global directory when set.
+    global: join(
+      stateDir !== undefined && stateDir !== "" ? stateDir : join(homeDir, ".pi", "pi-dent"),
+      "pi-dent.conf",
+    ),
     project: join(cwd, ".pi", "pi-dent", "pi-dent.conf"),
   };
 }
@@ -267,7 +276,7 @@ export function loadSearchConfig(dependencies: ConfigDependencies): SearchConfig
   const homeDir = dependencies.homeDir ?? homedir();
   const env = dependencies.env ?? process.env;
   const readFile = dependencies.readFile ?? readText;
-  const paths = layerPaths(dependencies.cwd, homeDir);
+  const paths = layerPaths(dependencies.cwd, homeDir, env);
   const layerOf = (path: string): ConfigLayer | undefined => {
     const text = readFile(path);
     return text === undefined ? undefined : parseLayer(path, text, dependencies.cwd, env);

@@ -47,8 +47,8 @@ pi install npm:pi-dent-web-search
 
 DuckDuckGo works without a key. For another backend, set its key in the environment:
 `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `BRAVE_API_KEY`, or `GEMINI_API_KEY` or `GOOGLE_API_KEY`. You
-can also set it under the `webSearch` key of `pi-dent.conf` (`~/.pi/pi-dent/`, or
-`.pi/pi-dent/` in a project):
+can also set it under the `webSearch` key of `pi-dent.conf` (`~/.pi/pi-dent/` or
+`$PI_DENT_DIR` when set, or `.pi/pi-dent/` in a project):
 
 ```jsonc
 {

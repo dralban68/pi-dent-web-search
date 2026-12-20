@@ -16,7 +16,7 @@ import piDentWebSearch from "../index.ts";
 import { layerPaths, loadSearchConfig } from "../lib/config.ts";
 import { EXA_URL, call, fakeFetch, results } from "./helpers.ts";
 
-const { global: GLOBAL, project: PROJECT } = layerPaths("/work", "/home/u");
+const { global: GLOBAL, project: PROJECT } = layerPaths("/work", "/home/u", {});
 
 function load(files: Record<string, string>, env: Record<string, string> = {}) {
   return loadSearchConfig({
@@ -90,6 +90,24 @@ test("7 each invalid value is one diagnostic naming its layer, without the value
   assert.deepEqual(load({ [PROJECT]: '{ "webSearch": [] }' }).diagnostics, [
     `${PROJECT}: webSearch must be an object`,
   ]);
+});
+
+test("7 PI_DENT_DIR names the global directory verbatim when set", () => {
+  assert.equal(
+    layerPaths("/work", "/home/u", { PI_DENT_DIR: "/state/pd" }).global,
+    "/state/pd/pi-dent.conf",
+  );
+  const config = load(
+    { "/state/pd/pi-dent.conf": '{ "webSearch": { "backend": "brave" } }' },
+    { PI_DENT_DIR: "/state/pd" },
+  );
+  assert.deepEqual(config, { backend: "brave", keys: {}, diagnostics: [] });
+});
+
+test("7 the global directory is ~/.pi/pi-dent when PI_DENT_DIR is unset or empty", () => {
+  for (const env of [{}, { PI_DENT_DIR: "" }]) {
+    assert.equal(layerPaths("/work", "/home/u", env).global, "/home/u/.pi/pi-dent/pi-dent.conf");
+  }
 });
 
 test("7 a layer that does not parse is dropped without a diagnostic", () => {
