@@ -325,6 +325,20 @@ test("3.4 custom: unknown keys are reported for the custom object with its ownin
   assert.deepEqual(config.diagnostics, [`${GLOBAL}: webSearch.custom has unknown keys extra`]);
 });
 
+test("3.4 custom: a project token whose variable is undefined does not make the project own the global token", () => {
+  const config = load({
+    [GLOBAL]: JSON.stringify({
+      webSearch: { custom: { baseUrl: "https://search.example", bearerToken: KEY_TEXT } },
+    }),
+    [PROJECT]:
+      '{ "webSearch": { "custom": { "baseUrl": "https://other.example", "bearerToken": "${env.UNSET}" } } }',
+  });
+  assert.equal(config.custom, undefined);
+  assert.deepEqual(config.diagnostics, [
+    `webSearch.custom.baseUrl (${PROJECT}) and webSearch.custom.bearerToken (${GLOBAL}) must be set in the same file`,
+  ]);
+});
+
 test("3.1 the key setting wins over the environment; the environment is the fallback", async () => {
   const { fetch, requests } = fakeFetch(results(["https://a.example/"]));
   await call({ query: "q", backend: "exa" }, { fetch, env: { EXA_API_KEY: " env-exa " } });
