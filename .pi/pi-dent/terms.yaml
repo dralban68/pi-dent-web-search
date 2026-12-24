@@ -1,7 +1,7 @@
 terms:
   - id: auto
     label: auto
-    meaning: The backend setting that tries each backend with a key in webSearch.order until one has results
+    meaning: The backend setting that tries each usable backend in webSearch.order until one has results
     owner: specs/web-search.md
     group: web search
     key: shared
@@ -11,9 +11,12 @@ terms:
     history:
       - date: 2026-11-26
         op: add
+      - date: 2026-12-24
+        op: update
+        meaning: The backend setting that tries each backend with a key in webSearch.order until one has results
   - id: backend
     label: backend
-    meaning: "One of the search services WebSearch can call, named exa, perplexity, brave, google or duckduckgo."
+    meaning: "One of the search services WebSearch can call, named custom, exa, perplexity, brave, google or duckduckgo."
     owner: specs/web-search.md
     group: web search
     key: shared
@@ -21,6 +24,9 @@ terms:
     history:
       - date: 2026-11-26
         op: add
+      - date: 2026-12-24
+        op: update
+        meaning: "One of the search services WebSearch can call, named exa, perplexity, brave, google or duckduckgo."
   - id: backend-call
     label: backend call
     meaning: "The requests one backend gets for one search, bounded by one time limit and one body cap"
@@ -57,6 +63,18 @@ terms:
       - backend
     history:
       - date: 2026-11-26
+        op: add
+  - id: bearer-token
+    label: bearer token
+    meaning: "The secret the custom backend sends in its Authorization header, from bearerToken or read from bearerTokenFile"
+    owner: specs/web-search.md
+    group: web search
+    key: shared
+    status: active
+    distinguish:
+      - key
+    history:
+      - date: 2026-12-24
         op: add
   - id: bot-check
     label: bot check
@@ -159,7 +177,7 @@ terms:
         meaning: The pi process and extension API pi-dent runs in
   - id: key
     label: key
-    meaning: "A backend's API key: its key setting when set, else the first non-empty of its environment variables"
+    meaning: "A backend's API key: its key setting when set, else the first non-empty of its environment variables; for custom, its bearer token"
     owner: specs/web-search.md
     group: web search
     key: shared
@@ -169,6 +187,9 @@ terms:
     history:
       - date: 2026-11-26
         op: add
+      - date: 2026-12-24
+        op: update
+        meaning: "A backend's API key: its key setting when set, else the first non-empty of its environment variables"
   - id: key-setting
     label: key setting
     meaning: "The webSearch.<backend>.apiKey value of pi-dent.conf, which wins over the backend's environment variables."
