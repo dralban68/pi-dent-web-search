@@ -75,7 +75,7 @@ backend, set its key in the environment: `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `B
 
 To keep the token in a file instead, set `bearerTokenFile` to its absolute path in place of
 `bearerToken`; the file is read for each call, so a new token in it is used without a restart. Set
-exactly one of the two.
+exactly one of the two, in the same `pi-dent.conf` as `baseUrl`.
 
 All settings are in [web-search.md, configuration](specs/web-search.md#configuration). The extension requires Node 26 or later.
 

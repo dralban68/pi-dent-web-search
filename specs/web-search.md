@@ -152,7 +152,9 @@ joined by one space (empty when it is not an array). The error message is the bo
 
 `custom` is an endpoint the user configures that accepts Exa's search request. It is configured
 when `webSearch.custom` holds, after the invalid values of [configuration](#configuration) are
-ignored, `baseUrl` and exactly one of `bearerToken` and `bearerTokenFile`.
+ignored, `baseUrl` and exactly one of `bearerToken` and `bearerTokenFile`, and both values have the
+same owning file ([configuration](#configuration)), so that one layer cannot direct another layer's
+token to a host of its choice.
 
 `POST <baseUrl>/search`, every trailing `/` of `baseUrl` removed first, header
 `Authorization: Bearer <token>`, `Content-Type: application/json`, `Accept: application/json`, and
@@ -255,7 +257,9 @@ The backend setting of a call is its `backend` parameter, else `webSearch.backen
 A backend name chooses that backend, without fallback. When it has no key, the tool error is
 `WebSearch: <backend> has no API key; set <key setting> or <variables>`, `<variables>` being its
 environment variables joined by `or`; for `custom` it is `WebSearch: custom is not configured; set <custom settings>`,
-`<custom settings>` being `webSearch.custom.baseUrl and webSearch.custom.bearerToken or webSearch.custom.bearerTokenFile`. When its call fails, the tool error is
+`<custom settings>` being `webSearch.custom.baseUrl and webSearch.custom.bearerToken or webSearch.custom.bearerTokenFile`,
+or, when the two are owned by different files, `WebSearch: custom is not configured; <diagnostic>`, with
+that diagnostic of [configuration](#configuration). When its call fails, the tool error is
 `WebSearch: <backend> failed: <reason>`. When it answers with no result after [results](#results), the
 tool result has no results.
 
@@ -401,18 +405,19 @@ session's `cwd`), when it holds a character other than whitespace, and
 Each value below that is invalid MUST produce its one diagnostic
 and be ignored, the rest of `webSearch` still loading:
 
-| Invalid value                                                                                                         | Diagnostic                                                                                                         |
-| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `webSearch` not an object                                                                                             | `<file>: webSearch must be an object`                                                                              |
-| `webSearch.backend` not `auto` or a backend name                                                                      | `<file>: webSearch.backend must be one of auto, custom, exa, perplexity, brave, google, duckduckgo`                |
-| `webSearch.order` not a non-empty array of distinct backend names                                                     | `<file>: webSearch.order must be a non-empty array of distinct backend names`                                      |
-| `webSearch.<backend>` (of the five with settings) not an object                                                       | `<file>: webSearch.<backend> must be an object`                                                                    |
-| `webSearch.<backend>.apiKey` (of the four with one) or `webSearch.google.model` not a non-empty string after trimming | `<file>: webSearch.<backend>.<key> must be a non-empty string`                                                     |
-| `webSearch.custom.baseUrl` not such a URL                                                                             | `<file>: webSearch.custom.baseUrl must be an https URL without credentials, query or fragment`                     |
-| `webSearch.custom.bearerToken` not a bearer token ([custom](#custom))                                                 | `<file>: webSearch.custom.bearerToken must be a bearer token`                                                      |
-| `webSearch.custom.bearerTokenFile` not an absolute path                                                               | `<file>: webSearch.custom.bearerTokenFile must be an absolute path`                                                |
-| `webSearch.custom.bearerToken` and `webSearch.custom.bearerTokenFile` both valid; both are ignored                    | `<file>: webSearch.custom must not set both bearerToken and bearerTokenFile`, `<file>` being that of `bearerToken` |
-| unknown keys in `webSearch` or in a backend object                                                                    | `<file>: <object> has unknown keys <keys>`                                                                         |
+| Invalid value                                                                                                                   | Diagnostic                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `webSearch` not an object                                                                                                       | `<file>: webSearch must be an object`                                                                                                                 |
+| `webSearch.backend` not `auto` or a backend name                                                                                | `<file>: webSearch.backend must be one of auto, custom, exa, perplexity, brave, google, duckduckgo`                                                   |
+| `webSearch.order` not a non-empty array of distinct backend names                                                               | `<file>: webSearch.order must be a non-empty array of distinct backend names`                                                                         |
+| `webSearch.<backend>` (of the five with settings) not an object                                                                 | `<file>: webSearch.<backend> must be an object`                                                                                                       |
+| `webSearch.<backend>.apiKey` (of the four with one) or `webSearch.google.model` not a non-empty string after trimming           | `<file>: webSearch.<backend>.<key> must be a non-empty string`                                                                                        |
+| `webSearch.custom.baseUrl` not such a URL                                                                                       | `<file>: webSearch.custom.baseUrl must be an https URL without credentials, query or fragment`                                                        |
+| `webSearch.custom.bearerToken` not a bearer token ([custom](#custom))                                                           | `<file>: webSearch.custom.bearerToken must be a bearer token`                                                                                         |
+| `webSearch.custom.bearerTokenFile` not an absolute path                                                                         | `<file>: webSearch.custom.bearerTokenFile must be an absolute path`                                                                                   |
+| `webSearch.custom.bearerToken` and `webSearch.custom.bearerTokenFile` both valid; both are ignored                              | `<file>: webSearch.custom must not set both bearerToken and bearerTokenFile`, `<file>` being that of `bearerToken`                                    |
+| `webSearch.custom.baseUrl` and the only valid one of the two token settings, `<key>`, owned by different files; all are ignored | `webSearch.custom.baseUrl (<file>) and webSearch.custom.<key> (<file>) must be set in the same file`, each `<file>` being that of the value before it |
+| unknown keys in `webSearch` or in a backend object                                                                              | `<file>: <object> has unknown keys <keys>`                                                                                                            |
 
 `<keys>` are the unknown keys in ascending order joined by `, `, and `<object>` is `webSearch` or
 `webSearch.<backend>`. `<file>` is the file of the value's owning layer (pi-dent-agent
@@ -438,7 +443,7 @@ plain text and none of those characters, and MUST cover an HTML tag in a snippet
 dropped and a duplicate URL dropped. Configuration tests MUST cover the two layers, the
 global directory from `PI_DENT_DIR` set, relative, and unset, empty or whitespace-only, the environment fallback, a key given by `${env.X}` substitution, and each diagnostic. For `custom` they MUST also cover
 `Content-Length` as a loopback server receives it, the token file read anew for each call and its two
-failures, a token path that is not a regular file, a token in a result's title, URL and snippet, the time limit, each snippet source, and the statuses 400, 401, 403, 429, 502, 503 and 504
+failures, a token path that is not a regular file, `baseUrl` and the token in one layer, for each layer, and split between the layers, in both directions, a token in a result's title, URL and snippet, the time limit, each snippet source, and the statuses 400, 401, 403, 429, 502, 503 and 504
 with a JSON and a non-JSON body. The package
 tests MUST load the entry through the host's extension loader from a staging directory that holds
 the published files with only the `dependencies` symlinked into `node_modules`, and MUST assert
@@ -496,7 +501,8 @@ load error.
 - Two calls at once run independently; backends' rate limits are shared between them.
 - Under `auto`, a `custom` endpoint that does not answer holds the search for its whole time limit
   before the next backend is tried.
-- The project layer can set `webSearch.custom.baseUrl` while the global layer sets the token, so a
-  workspace's configuration can direct the token to another host; pi-dent trusts the workspace.
+- The project layer can set both `webSearch.custom.baseUrl` and a token setting that names an
+  environment variable or a file, and so send that value to a host of its choice; pi-dent trusts the
+  workspace.
 - Brave's `site:` operator and DuckDuckGo's can be ignored by the service; [site](#site) drops what
   they let through.
