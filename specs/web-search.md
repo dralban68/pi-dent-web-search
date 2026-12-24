@@ -89,7 +89,8 @@ key, its bearer token, when it is configured ([custom](#custom));
 `duckduckgo` needs none and is always usable. A key MUST NOT appear in the tool result's text or
 details, in a tool error, in a diagnostic or in a notification: wherever a backend's reply text is
 copied into a failure reason ([requests and failures](#requests)), each occurrence of the key in it MUST be replaced by
-`[redacted]` first.
+`[redacted]` first, and so MUST each occurrence in a result's title, URL and snippet, after
+[result cleaning](#cleaning) and [URLs](#urls) and before the snippet is cut.
 
 Native means the backend's request carries the restriction as its section states. For `recency`
 the windows are `day` 1 day, `week` 7 days, `month` 30 days and `year` 365 days, each day
@@ -103,7 +104,7 @@ Every backend request of [custom](#custom), [Exa](#exa), [Perplexity](#perplexit
 with the media type its section names; [Google](#google) states the headers of a link resolution. The key travels
 only in the header its section names, never in a URL.
 
-A backend call MUST end within its time limit, 90000 ms for `custom` and 15000 ms for every other backend, counted from its first request to the last byte of its
+A backend call MUST end within its time limit, 90000 ms for `custom` and 15000 ms for every other backend, counted from its start, for `custom` before the token file is read, to the last byte of its
 last response body; Google's link resolution ([Google](#google)) has its own limit. A response body MUST NOT
 exceed 2097152 bytes, counted after content decoding as received; on the first byte past the cap
 the tool stops reading. An aborted signal stops the call at once; the tool error is
@@ -160,11 +161,14 @@ the JSON body of [Exa](#exa). The body MUST be sent whole, with `Content-Length`
 
 `<token>` is `bearerToken`, or the content of the file `bearerTokenFile` names, decoded as UTF-8
 and trimmed. The tool MUST read that file anew for each backend call, before the request, and MUST
-NOT send a request when it yields no token. A bearer token is one or more of the ASCII letters, the
+NOT send a request when it yields no token. The time limit and an aborted signal end a read that
+does not finish as they end a request ([requests and failures](#requests)). A bearer token is one or more of the ASCII letters, the
 digits and `-._~+/`, followed by zero or more `=`. The call fails with the reason:
 
 - `cannot read webSearch.custom.bearerTokenFile: <code>` when the file cannot be read, `<code>`
   being the system error code, such as `ENOENT`;
+- `webSearch.custom.bearerTokenFile is not a regular file` when, symbolic links followed, it is not
+  one; the tool MUST NOT open it;
 - `webSearch.custom.bearerTokenFile does not hold a bearer token` when its trimmed content is not one.
 
 The response has the shape [Exa](#exa) requires and gives results the same way, except that the
@@ -415,7 +419,8 @@ and be ignored, the rest of `webSearch` still loading:
 `specs/config-file.md`, Section 4); unknown keys owned by two files give one diagnostic for each
 file, the global layer's first. A diagnostic MUST NOT contain the value. Each MUST be reported once per extension
 instance, at that `session_start` when the session has a UI, through `notify` at level `warning`
-as `pi-dent-web-search: <message>`. A string value is used trimmed.
+as `pi-dent-web-search: <message>`. A string value is checked and
+used trimmed; a `baseUrl` that contains `?` or `#` has a query or fragment, even an empty one.
 
 ## 8. Tests {#tests}
 
@@ -433,7 +438,7 @@ plain text and none of those characters, and MUST cover an HTML tag in a snippet
 dropped and a duplicate URL dropped. Configuration tests MUST cover the two layers, the
 global directory from `PI_DENT_DIR` set, relative, and unset, empty or whitespace-only, the environment fallback, a key given by `${env.X}` substitution, and each diagnostic. For `custom` they MUST also cover
 `Content-Length` as a loopback server receives it, the token file read anew for each call and its two
-failures, the time limit, each snippet source, and the statuses 400, 401, 403, 429, 502, 503 and 504
+failures, a token path that is not a regular file, a token in a result's title, URL and snippet, the time limit, each snippet source, and the statuses 400, 401, 403, 429, 502, 503 and 504
 with a JSON and a non-JSON body. The package
 tests MUST load the entry through the host's extension loader from a staging directory that holds
 the published files with only the `dependencies` symlinked into `node_modules`, and MUST assert
