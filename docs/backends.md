@@ -4,6 +4,25 @@ Non-normative. What [web-search.md, backends](../specs/web-search.md#backends) r
 provider's official documentation on 2026-11-26. The spec holds the rules; this note holds the
 evidence. Recheck a backend here before changing its section.
 
+## Custom
+
+This is not a provider's documentation: it is the contract the endpoint configured as
+`webSearch.custom` must meet, as [web-search.md, custom](../specs/web-search.md#custom) states it.
+
+- Endpoint: `POST <baseUrl>/search`, after every trailing `/` of `baseUrl` is removed. `baseUrl` is
+  an `https` URL without user name, password, query or fragment.
+- Auth: header `Authorization: Bearer <token>`, where the token matches `[A-Za-z0-9-._~+/]+=*`.
+  It comes from `bearerToken`, or from the file `bearerTokenFile` names, read anew for each call.
+- Headers: `Content-Type: application/json`, `Accept: application/json`.
+- Request body: the body of [Exa](#exa). It is sent whole, with `Content-Length` and without
+  `Transfer-Encoding`.
+- Response: a JSON object whose `results` is an array. Each object element gives a result with
+  `title` and `url`. The snippet is the first of these not empty after trimming: the string
+  elements of `highlights` joined by one space, `summary`, `text`.
+- Errors: a status outside 200–299 with `{"error":{"code":…,"message":…}}` gives the code and the
+  message, joined by `: `. Any other body gives the status alone.
+- Time limit: 90 s per call.
+
 ## Google
 
 - **Custom Search JSON API: not used.** Its overview says it "is closed to new customers", and

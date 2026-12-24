@@ -45,10 +45,12 @@ pi-dent bundles it. To use it on its own:
 pi install npm:pi-dent-web-search
 ```
 
-DuckDuckGo works without a key. For another backend, set its key in the environment:
-`EXA_API_KEY`, `PERPLEXITY_API_KEY`, `BRAVE_API_KEY`, or `GEMINI_API_KEY` or `GOOGLE_API_KEY`. You
-can also set it under the `webSearch` key of `pi-dent.conf` (`~/.pi/pi-dent/` or
-`$PI_DENT_DIR` when set, or `.pi/pi-dent/` in a project):
+The backends are `custom`, `exa`, `perplexity`, `brave`, `google` and `duckduckgo`. With the
+`backend` parameter set to `auto` (the default), the tool tries them in that order, skipping those
+not configured (`webSearch.order` changes the order). DuckDuckGo works without a key. For another
+backend, set its key in the environment: `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `BRAVE_API_KEY`, or
+`GEMINI_API_KEY` or `GOOGLE_API_KEY`. You can also set it under the `webSearch` key of
+`pi-dent.conf` (`~/.pi/pi-dent/` or `$PI_DENT_DIR` when set, or `.pi/pi-dent/` in a project):
 
 ```jsonc
 {
@@ -58,6 +60,24 @@ can also set it under the `webSearch` key of `pi-dent.conf` (`~/.pi/pi-dent/` or
   },
 }
 ```
+
+`custom` is an endpoint you choose that accepts Exa's search request
+([custom backend](docs/backends.md#custom)). Set its base URL and a bearer token:
+
+```jsonc
+{
+  "webSearch": {
+    "custom": {
+      "baseUrl": "https://search.example/v1",
+      "bearerToken": "${env.MY_SEARCH_TOKEN}",
+    },
+  },
+}
+```
+
+To keep the token in a file instead, set `bearerTokenFile` to its absolute path in place of
+`bearerToken`; the file is read for each call, so a new token in it is used without a restart. Set
+exactly one of the two.
 
 All settings are in [web-search.md, configuration](specs/web-search.md#configuration). The extension requires Node 26 or later.
 
