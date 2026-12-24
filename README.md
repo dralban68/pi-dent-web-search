@@ -6,8 +6,8 @@ out. pi-dent bundles it; pi-dent-web-fetch's `WebFetch` reads the pages it finds
 ## Why
 
 An agent needs a search engine, but each one needs its own key, costs differently and fails
-differently. So the backend is a setting: Exa, Perplexity, Brave and Google, plus DuckDuckGo,
-which needs no key. `auto` falls back from one backend to the next, so one rate-limited service
+differently. So the backend is a setting: Exa, Perplexity, Brave and Google, DuckDuckGo, which
+needs no key, or an Exa-compatible endpoint of your own. `auto` falls back from one backend to the next, so one rate-limited service
 doesn't stop the search.
 
 The tool returns links and snippets only: no answer written by a model, and no page fetching. The
@@ -20,8 +20,8 @@ injection.
 
 - **Parameters:** `query`, `count` (the most results to return), and optionally `backend` (a backend
   name or `auto`), `site` (one domain) and `recency` (`day`, `week`, `month` or `year`).
-- **`auto`:** tries each backend that has a key, in `webSearch.order` (default Exa, Perplexity,
-  Brave, Google, DuckDuckGo). The first with results wins, and the tool result lists the backends that
+- **`auto`:** tries each backend that is configured, in `webSearch.order` (default the custom
+  endpoint, Exa, Perplexity, Brave, Google, DuckDuckGo). The first with results wins, and the tool result lists the backends that
   failed or were skipped. A backend named in `backend` gets no fallback: its failure is the tool
   error.
 - **Google:** searches through Gemini's search grounding, because Google's Custom Search JSON API
@@ -45,9 +45,7 @@ pi-dent bundles it. To use it on its own:
 pi install npm:pi-dent-web-search
 ```
 
-The backends are `custom`, `exa`, `perplexity`, `brave`, `google` and `duckduckgo`. With the
-`backend` parameter set to `auto` (the default), the tool tries them in that order, skipping those
-not configured (`webSearch.order` changes the order). DuckDuckGo works without a key. For another
+DuckDuckGo works without a key. For another
 backend, set its key in the environment: `EXA_API_KEY`, `PERPLEXITY_API_KEY`, `BRAVE_API_KEY`, or
 `GEMINI_API_KEY` or `GOOGLE_API_KEY`. You can also set it under the `webSearch` key of
 `pi-dent.conf` (`~/.pi/pi-dent/` or `$PI_DENT_DIR` when set, or `.pi/pi-dent/` in a project):
