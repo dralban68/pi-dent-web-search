@@ -17,8 +17,8 @@ and `details` (structured data). An error thrown by `execute` reaches the model 
 carrying the error's message. Optional `renderCall` and `renderResult` functions draw the call and
 its result in the UI. The host fires `session_start` when a session starts.
 
-A backend is one of the search services of [backends](#backends), named by its backend name: `exa`,
-`perplexity`, `brave`, `google` or `duckduckgo`.
+A backend is one of the search services of [backends](#backends), named by its backend name: `custom`,
+`exa`, `perplexity`, `brave`, `google` or `duckduckgo`.
 
 ## 2. Tool {#tool}
 
@@ -42,13 +42,13 @@ and `recency` as string enumerations of the values above.
 The tool MUST check the parameters before any request, in the order of the table, and the first
 failing check is the tool error:
 
-| Check                                             | Tool error                                                                           |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `query` is empty after trimming white space       | `WebSearch: query must not be empty`                                                 |
-| `count` is not an integer from 1 to 20 inclusive  | `WebSearch: count must be an integer from 1 to 20`                                   |
-| `backend` is not `auto` or a backend name         | `WebSearch: backend must be one of auto, exa, perplexity, brave, google, duckduckgo` |
-| `site` is not a domain name (below)               | `WebSearch: site must be a domain name, such as example.com`                         |
-| `recency` is not `day`, `week`, `month` or `year` | `WebSearch: recency must be one of day, week, month, year`                           |
+| Check                                             | Tool error                                                                                   |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `query` is empty after trimming white space       | `WebSearch: query must not be empty`                                                         |
+| `count` is not an integer from 1 to 20 inclusive  | `WebSearch: count must be an integer from 1 to 20`                                           |
+| `backend` is not `auto` or a backend name         | `WebSearch: backend must be one of auto, custom, exa, perplexity, brave, google, duckduckgo` |
+| `site` is not a domain name (below)               | `WebSearch: site must be a domain name, such as example.com`                                 |
+| `recency` is not `day`, `week`, `month` or `year` | `WebSearch: recency must be one of day, week, month, year`                                   |
 
 The query sent to a backend is `query` trimmed. `site`, trimmed and lowercased, is a domain name
 when it contains none of `/`, `:`, `@`, `?`, `#` or white space, parses as the host of
@@ -76,6 +76,7 @@ MUST NOT set any option from a tool parameter, an environment variable or a conf
 
 | Backend      | Key setting ([configuration](#configuration)) | Environment fallback, in order     | `site`                   | `recency` |
 | ------------ | --------------------------------------------- | ---------------------------------- | ------------------------ | --------- |
+| `custom`     | `webSearch.custom` ([custom](#custom))        | none                               | native                   | native    |
 | `exa`        | `webSearch.exa.apiKey`                        | `EXA_API_KEY`                      | native                   | native    |
 | `perplexity` | `webSearch.perplexity.apiKey`                 | `PERPLEXITY_API_KEY`               | native                   | native    |
 | `brave`      | `webSearch.brave.apiKey`                      | `BRAVE_API_KEY`                    | native                   | native    |
@@ -83,7 +84,8 @@ MUST NOT set any option from a tool parameter, an environment variable or a conf
 | `duckduckgo` | none                                          | none                               | native                   | ignored   |
 
 A backend's key is its key setting when set, else the first of its environment variables whose
-value is not empty after trimming, trimmed. A backend has a key when this yields one;
+value is not empty after trimming, trimmed. A backend has a key when this yields one; `custom` has a
+key, its bearer token, when it is configured ([custom](#custom));
 `duckduckgo` needs none and is always usable. A key MUST NOT appear in the tool result's text or
 details, in a tool error, in a diagnostic or in a notification: wherever a backend's reply text is
 copied into a failure reason ([requests and failures](#requests)), each occurrence of the key in it MUST be replaced by
@@ -96,12 +98,12 @@ the windows are `day` 1 day, `week` 7 days, `month` 30 days and `year` 365 days,
 
 ### 3.2 Requests and failures {#requests}
 
-Every backend request of [Exa](#exa), [Perplexity](#perplexity), [Brave](#brave), [Google](#google) and [DuckDuckGo](#duckduckgo) MUST carry the header
+Every backend request of [custom](#custom), [Exa](#exa), [Perplexity](#perplexity), [Brave](#brave), [Google](#google) and [DuckDuckGo](#duckduckgo) MUST carry the header
 `User-Agent: pi-dent-web-search/<version> (+<homepage>)`, both from `package.json`, and `Accept`
 with the media type its section names; [Google](#google) states the headers of a link resolution. The key travels
 only in the header its section names, never in a URL.
 
-A backend call MUST end within 15000 ms, counted from its first request to the last byte of its
+A backend call MUST end within its time limit, 90000 ms for `custom` and 15000 ms for every other backend, counted from its first request to the last byte of its
 last response body; Google's link resolution ([Google](#google)) has its own limit. A response body MUST NOT
 exceed 2097152 bytes, counted after content decoding as received; on the first byte past the cap
 the tool stops reading. An aborted signal stops the call at once; the tool error is
@@ -112,7 +114,7 @@ A backend call fails, with the reason in this table, when:
 | Cause                                                    | Reason                                                          |
 | -------------------------------------------------------- | --------------------------------------------------------------- |
 | The request fails without a response (DNS, refused, TLS) | `network error: <description of the error>`                     |
-| The limit of 15000 ms passes                             | `timed out after 15 s`                                          |
+| The time limit passes                                    | `timed out after <limit in seconds> s`                          |
 | The status is 429                                        | `HTTP 429 (rate limited)`, then `: <message>` when there is one |
 | Any other status outside 200–299                         | `HTTP <status>`, then `: <message>` when there is one           |
 | The body passes the cap                                  | `response exceeds 2097152 bytes`                                |
@@ -145,7 +147,32 @@ a result with `title`, `url`, and as snippet the string elements of its `highlig
 joined by one space (empty when it is not an array). The error message is the body's
 `error` string.
 
-### 3.4 Perplexity {#perplexity}
+### 3.4 Custom {#custom}
+
+`custom` is an endpoint the user configures that accepts Exa's search request. It is configured
+when `webSearch.custom` holds, after the invalid values of [configuration](#configuration) are
+ignored, `baseUrl` and exactly one of `bearerToken` and `bearerTokenFile`.
+
+`POST <baseUrl>/search`, every trailing `/` of `baseUrl` removed first, header
+`Authorization: Bearer <token>`, `Content-Type: application/json`, `Accept: application/json`, and
+the JSON body of [Exa](#exa). The body MUST be sent whole, with `Content-Length` and without
+`Transfer-Encoding`.
+
+`<token>` is `bearerToken`, or the content of the file `bearerTokenFile` names, decoded as UTF-8
+and trimmed. The tool MUST read that file anew for each backend call, before the request, and MUST
+NOT send a request when it yields no token. A bearer token is one or more of the ASCII letters, the
+digits and `-._~+/`, followed by zero or more `=`. The call fails with the reason:
+
+- `cannot read webSearch.custom.bearerTokenFile: <code>` when the file cannot be read, `<code>`
+  being the system error code, such as `ENOENT`;
+- `webSearch.custom.bearerTokenFile does not hold a bearer token` when its trimmed content is not one.
+
+The response has the shape [Exa](#exa) requires and gives results the same way, except that the
+snippet is the first of these that is not empty after trimming: the string elements of
+`highlights` joined by one space, `summary`, `text`. The error message is the body's `error.code`
+and `error.message`, those that are non-empty strings, joined by `: `.
+
+### 3.5 Perplexity {#perplexity}
 
 `POST https://api.perplexity.ai/search`, header `Authorization: Bearer <key>`,
 `Content-Type: application/json`, `Accept: application/json`, and the JSON body:
@@ -160,7 +187,7 @@ joined by one space (empty when it is not an array). The error message is the bo
 The body MUST be a JSON object whose `results` is an array; each element that is an object gives
 a result with `title`, `url` and `snippet`. The error message is the body's `error.message`.
 
-### 3.5 Brave {#brave}
+### 3.6 Brave {#brave}
 
 `GET https://api.search.brave.com/res/v1/web/search` with the query parameters `q`, `count`
 (`count`), `text_decorations=false`, and, when `recency` is given, `freshness` (`pd`, `pw`, `pm` or
@@ -172,7 +199,7 @@ The body MUST be a JSON object. When it has no `web` member there are no results
 `web.results` MUST be an array, each element that is an object giving a result with `title`,
 `url` and as snippet `description`. The error message is the body's `error.detail`.
 
-### 3.6 Google {#google}
+### 3.7 Google {#google}
 
 Google results come from the Gemini API's grounding with Google Search; the Custom Search JSON API
 is not used (it is closed to new customers, [Google CSE]).
@@ -198,7 +225,7 @@ replaces the link. Otherwise the link is kept, and the tool result carries the n
 `Google: <n> result links could not be resolved and point to Google's redirect service.`, `<n>`
 being the number kept. An unresolved link does not fail the call.
 
-### 3.7 DuckDuckGo {#duckduckgo}
+### 3.8 DuckDuckGo {#duckduckgo}
 
 `POST https://html.duckduckgo.com/html/`, `Content-Type: application/x-www-form-urlencoded`,
 `Accept: text/html`, and the form body `q=<query>`, `<query>` being the query, followed, when
@@ -223,7 +250,8 @@ The backend setting of a call is its `backend` parameter, else `webSearch.backen
 
 A backend name chooses that backend, without fallback. When it has no key, the tool error is
 `WebSearch: <backend> has no API key; set <key setting> or <variables>`, `<variables>` being its
-environment variables joined by `or`. When its call fails, the tool error is
+environment variables joined by `or`; for `custom` it is `WebSearch: custom is not configured; set <custom settings>`,
+`<custom settings>` being `webSearch.custom.baseUrl and webSearch.custom.bearerToken or webSearch.custom.bearerTokenFile`. When its call fails, the tool error is
 `WebSearch: <backend> failed: <reason>`. When it answers with no result after [results](#results), the
 tool result has no results.
 
@@ -235,7 +263,8 @@ order ends:
 
 - with no backend called, the tool error is
   `WebSearch: no search backend is usable; configure one of: <entries>`, each entry being
-  `<backend> (<key setting> or <variables>)` for each skipped backend, in order, joined by `, `;
+  `<backend> (<key setting> or <variables>)`, or `custom (<custom settings>)`, for each skipped
+  backend, in order, joined by `, `;
 - with every called backend failed, the tool error is `WebSearch: every backend failed: <entries>`,
   each entry `<backend>: <reason>`, in call order, joined by `; `;
 - otherwise the tool result has no results, and the backend used is the last one that answered.
@@ -338,17 +367,21 @@ number of results, or the error message.
 This specification contributes the root key `webSearch` to pi-dent's configuration file
 (pi-dent-agent `specs/config-file.md`, Section 2):
 
-| Key                          | Type                       | Contract                                                                                 |
-| ---------------------------- | -------------------------- | ---------------------------------------------------------------------------------------- |
-| `webSearch`                  | object, optional           | The settings of this extension                                                           |
-| `webSearch.backend`          | string, optional           | The default of the `backend` parameter: `auto` or a backend name                         |
-| `webSearch.order`            | array of strings, optional | The order `auto` tries; default `["exa", "perplexity", "brave", "google", "duckduckgo"]` |
-| `webSearch.exa`              | object, optional           | Holds `apiKey`                                                                           |
-| `webSearch.perplexity`       | object, optional           | Holds `apiKey`                                                                           |
-| `webSearch.brave`            | object, optional           | Holds `apiKey`                                                                           |
-| `webSearch.google`           | object, optional           | Holds `apiKey` and `model`                                                               |
-| `webSearch.<backend>.apiKey` | string, optional           | The backend's key ([keys and capabilities](#keys))                                       |
-| `webSearch.google.model`     | string, optional           | The Gemini model of [Google](#google)                                                    |
+| Key                                | Type                       | Contract                                                                                           |
+| ---------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `webSearch`                        | object, optional           | The settings of this extension                                                                     |
+| `webSearch.backend`                | string, optional           | The default of the `backend` parameter: `auto` or a backend name                                   |
+| `webSearch.order`                  | array of strings, optional | The order `auto` tries; default `["custom", "exa", "perplexity", "brave", "google", "duckduckgo"]` |
+| `webSearch.custom`                 | object, optional           | Holds `baseUrl` and `bearerToken` or `bearerTokenFile` ([custom](#custom))                         |
+| `webSearch.exa`                    | object, optional           | Holds `apiKey`                                                                                     |
+| `webSearch.perplexity`             | object, optional           | Holds `apiKey`                                                                                     |
+| `webSearch.brave`                  | object, optional           | Holds `apiKey`                                                                                     |
+| `webSearch.google`                 | object, optional           | Holds `apiKey` and `model`                                                                         |
+| `webSearch.<backend>.apiKey`       | string, optional           | The backend's key ([keys and capabilities](#keys))                                                 |
+| `webSearch.google.model`           | string, optional           | The Gemini model of [Google](#google)                                                              |
+| `webSearch.custom.baseUrl`         | string, optional           | An absolute `https` URL without user name, password, query or fragment                             |
+| `webSearch.custom.bearerToken`     | string, optional           | The bearer token                                                                                   |
+| `webSearch.custom.bearerTokenFile` | string, optional           | The absolute path of a file that holds the bearer token                                            |
 
 A key setting can name an environment variable through substitution, for example
 `"apiKey": "${env.MY_EXA_KEY}"` (pi-dent-agent `specs/config-file.md`, Section 7).
@@ -364,14 +397,18 @@ session's `cwd`), when it holds a character other than whitespace, and
 Each value below that is invalid MUST produce its one diagnostic
 and be ignored, the rest of `webSearch` still loading:
 
-| Invalid value                                                                                  | Diagnostic                                                                                  |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `webSearch` not an object                                                                      | `<file>: webSearch must be an object`                                                       |
-| `webSearch.backend` not `auto` or a backend name                                               | `<file>: webSearch.backend must be one of auto, exa, perplexity, brave, google, duckduckgo` |
-| `webSearch.order` not a non-empty array of distinct backend names                              | `<file>: webSearch.order must be a non-empty array of distinct backend names`               |
-| `webSearch.<backend>` (of the four with settings) not an object                                | `<file>: webSearch.<backend> must be an object`                                             |
-| `webSearch.<backend>.apiKey` or `webSearch.google.model` not a non-empty string after trimming | `<file>: webSearch.<backend>.<key> must be a non-empty string`                              |
-| unknown keys in `webSearch` or in a backend object                                             | `<file>: <object> has unknown keys <keys>`                                                  |
+| Invalid value                                                                                                         | Diagnostic                                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `webSearch` not an object                                                                                             | `<file>: webSearch must be an object`                                                                              |
+| `webSearch.backend` not `auto` or a backend name                                                                      | `<file>: webSearch.backend must be one of auto, custom, exa, perplexity, brave, google, duckduckgo`                |
+| `webSearch.order` not a non-empty array of distinct backend names                                                     | `<file>: webSearch.order must be a non-empty array of distinct backend names`                                      |
+| `webSearch.<backend>` (of the five with settings) not an object                                                       | `<file>: webSearch.<backend> must be an object`                                                                    |
+| `webSearch.<backend>.apiKey` (of the four with one) or `webSearch.google.model` not a non-empty string after trimming | `<file>: webSearch.<backend>.<key> must be a non-empty string`                                                     |
+| `webSearch.custom.baseUrl` not such a URL                                                                             | `<file>: webSearch.custom.baseUrl must be an https URL without credentials, query or fragment`                     |
+| `webSearch.custom.bearerToken` not a bearer token ([custom](#custom))                                                 | `<file>: webSearch.custom.bearerToken must be a bearer token`                                                      |
+| `webSearch.custom.bearerTokenFile` not an absolute path                                                               | `<file>: webSearch.custom.bearerTokenFile must be an absolute path`                                                |
+| `webSearch.custom.bearerToken` and `webSearch.custom.bearerTokenFile` both valid; both are ignored                    | `<file>: webSearch.custom must not set both bearerToken and bearerTokenFile`, `<file>` being that of `bearerToken` |
+| unknown keys in `webSearch` or in a backend object                                                                    | `<file>: <object> has unknown keys <keys>`                                                                         |
 
 `<keys>` are the unknown keys in ascending order joined by `, `, and `<object>` is `webSearch` or
 `webSearch.<backend>`. `<file>` is the file of the value's owning layer (pi-dent-agent
@@ -388,13 +425,16 @@ through the [test seam](#test-seam), with `env` set. For each backend they MUST 
 details), the parsing of a realistic response fixture, a body of the wrong shape failing with
 `unparsable response`, and an HTTP 429 failing with `HTTP 429 (rate limited)`. Routing tests MUST
 cover the `auto` order, skipping backends without a key, a failure followed by the next backend and
-reported in `Tried:`, a backend named explicitly failing as a tool error, and no usable backend.
+reported in `Tried:`, `custom` skipped when not configured, a backend named explicitly failing as a tool error, and no usable backend.
 Parameter tests MUST cover each check of [validation](#validation), and `site` and `recency` sent natively,
 filtered and ignored with their notices. Result cleaning tests MUST hide the string `INJECTION` with
 zero-width and bidi characters in a title and a snippet and assert that the tool result holds the
 plain text and none of those characters, and MUST cover an HTML tag in a snippet, a non-http URL
 dropped and a duplicate URL dropped. Configuration tests MUST cover the two layers, the
-global directory from `PI_DENT_DIR` set, relative, and unset, empty or whitespace-only, the environment fallback, a key given by `${env.X}` substitution, and each diagnostic. The package
+global directory from `PI_DENT_DIR` set, relative, and unset, empty or whitespace-only, the environment fallback, a key given by `${env.X}` substitution, and each diagnostic. For `custom` they MUST also cover
+`Content-Length` as a loopback server receives it, the token file read anew for each call and its two
+failures, the time limit, each snippet source, and the statuses 400, 401, 403, 429, 502, 503 and 504
+with a JSON and a non-JSON body. The package
 tests MUST load the entry through the host's extension loader from a staging directory that holds
 the published files with only the `dependencies` symlinked into `node_modules`, and MUST assert
 that the loader reports no errors and one extension. They MUST also scan every runtime import of
@@ -449,5 +489,9 @@ load error.
 - After a DuckDuckGo bot check, later calls still try DuckDuckGo; nothing waits or backs off.
 - Character references are decoded once, so a doubly encoded tag stays as text.
 - Two calls at once run independently; backends' rate limits are shared between them.
+- Under `auto`, a `custom` endpoint that does not answer holds the search for its whole time limit
+  before the next backend is tried.
+- The project layer can set `webSearch.custom.baseUrl` while the global layer sets the token, so a
+  workspace's configuration can direct the token to another host; pi-dent trusts the workspace.
 - Brave's `site:` operator and DuckDuckGo's can be ignored by the service; [site](#site) drops what
   they let through.
