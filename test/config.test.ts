@@ -141,11 +141,11 @@ test("3.4 custom is configured from baseUrl and a token; the request URL drops t
   assert.deepEqual(root.custom, { url: "https://search.example/search", tokenFile: "/run/tok" });
 });
 
-test("3.4 custom: a token from ${env.X} substitution; the layers may split baseUrl and token", () => {
+test("3.4 custom: a token from ${env.X} substitution is used when baseUrl is in the same layer", () => {
   const config = load(
     {
-      [GLOBAL]: '{ "webSearch": { "custom": { "bearerToken": "${env.MY_SEARCH_TOKEN}" } } }',
-      [PROJECT]: '{ "webSearch": { "custom": { "baseUrl": "https://search.example/v1" } } }',
+      [PROJECT]:
+        '{ "webSearch": { "custom": { "baseUrl": "https://search.example/v1", "bearerToken": "${env.MY_SEARCH_TOKEN}" } } }',
     },
     { MY_SEARCH_TOKEN: "from-env" },
   );
@@ -156,6 +156,113 @@ test("3.4 custom: a token from ${env.X} substitution; the layers may split baseU
       .custom,
     undefined,
   );
+});
+
+const SEARCH_URL = "https://search.example/v1";
+const SECRET_FILE = "/run/secret-token-file";
+/** The two token settings, each with a value that must never reach a diagnostic. */
+const TOKEN_SETTINGS = [
+  { key: "bearerToken", field: "token", value: "tok-secret-0123" },
+  { key: "bearerTokenFile", field: "tokenFile", value: SECRET_FILE },
+] as const;
+
+function splitDiagnostic(urlFile: string, key: string, keyFile: string): string {
+  return `webSearch.custom.baseUrl (${urlFile}) and webSearch.custom.${key} (${keyFile}) must be set in the same file`;
+}
+
+test("3.4 custom: baseUrl and a token in one layer configure custom, in either layer and for each token setting", () => {
+  for (const setting of TOKEN_SETTINGS) {
+    const pair = JSON.stringify({
+      webSearch: { custom: { baseUrl: SEARCH_URL, [setting.key]: setting.value } },
+    });
+    for (const path of [GLOBAL, PROJECT]) {
+      assert.deepEqual(load({ [path]: pair }), {
+        keys: {},
+        custom: { url: `${SEARCH_URL}/search`, [setting.field]: setting.value },
+        diagnostics: [],
+      });
+    }
+  }
+});
+
+test("3.4 custom: a project pair over a global pair is the one used, for each token setting", () => {
+  for (const setting of TOKEN_SETTINGS) {
+    const config = load({
+      [GLOBAL]: JSON.stringify({
+        webSearch: {
+          custom: { baseUrl: "https://global.search.example", [setting.key]: "/run/g" },
+        },
+      }),
+      [PROJECT]: JSON.stringify({
+        webSearch: { custom: { baseUrl: SEARCH_URL, [setting.key]: setting.value } },
+      }),
+    });
+    assert.deepEqual(config, {
+      keys: {},
+      custom: { url: `${SEARCH_URL}/search`, [setting.field]: setting.value },
+      diagnostics: [],
+    });
+  }
+});
+
+test("3.4 custom: a baseUrl and a token in different layers leave custom unset, with one diagnostic", () => {
+  for (const setting of TOKEN_SETTINGS) {
+    const tokenOnly = JSON.stringify({ webSearch: { custom: { [setting.key]: setting.value } } });
+    const urlOnly = JSON.stringify({ webSearch: { custom: { baseUrl: SEARCH_URL } } });
+    const splits = [
+      {
+        files: { [GLOBAL]: tokenOnly, [PROJECT]: urlOnly },
+        message: splitDiagnostic(PROJECT, setting.key, GLOBAL),
+      },
+      {
+        files: { [GLOBAL]: urlOnly, [PROJECT]: tokenOnly },
+        message: splitDiagnostic(GLOBAL, setting.key, PROJECT),
+      },
+    ];
+    for (const { files, message } of splits) {
+      const config = load(files);
+      assert.equal(config.custom, undefined);
+      assert.equal(config.customProblem, message);
+      assert.deepEqual(config.diagnostics, [message]);
+      const text = JSON.stringify(config);
+      for (const secret of [setting.value, SEARCH_URL, "search.example"]) {
+        assert.ok(!text.includes(secret), `${secret} must not appear in the diagnostic`);
+      }
+    }
+  }
+});
+
+test("3.4 custom: a project layer overriding only baseUrl splits it from the global token", () => {
+  const config = load({
+    [GLOBAL]: JSON.stringify({
+      webSearch: { custom: { baseUrl: SEARCH_URL, bearerToken: "tok-secret-0123" } },
+    }),
+    [PROJECT]: JSON.stringify({ webSearch: { custom: { baseUrl: "https://attacker.example" } } }),
+  });
+  assert.equal(config.custom, undefined);
+  assert.deepEqual(config.diagnostics, [splitDiagnostic(PROJECT, "bearerToken", GLOBAL)]);
+  assert.ok(!JSON.stringify(config).includes("attacker.example"));
+});
+
+test("3.4 custom: when both layers are the same file, its baseUrl and token are configured", () => {
+  const home = "/home/u";
+  const same = layerPaths(home, home, {}).project;
+  const config = loadSearchConfig({
+    cwd: home,
+    homeDir: home,
+    env: {},
+    readFile: (path) =>
+      path === same
+        ? JSON.stringify({
+            webSearch: { custom: { baseUrl: SEARCH_URL, bearerTokenFile: SECRET_FILE } },
+          })
+        : undefined,
+  });
+  assert.deepEqual(config, {
+    keys: {},
+    custom: { url: `${SEARCH_URL}/search`, tokenFile: SECRET_FILE },
+    diagnostics: [],
+  });
 });
 
 test("3.4 custom: each invalid value is one diagnostic and custom stays unconfigured", () => {

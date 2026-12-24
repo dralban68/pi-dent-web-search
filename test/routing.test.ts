@@ -84,6 +84,41 @@ test("3.4 custom: auto skips custom when only a baseUrl is set, and reports it",
   );
 });
 
+const LAYERS = layerPaths("/work", "/home/u", {});
+/** A baseUrl in the project layer, the bearer token in the global layer (specs/web-search.md#custom). */
+const SPLIT = loadSearchConfig({
+  cwd: "/work",
+  homeDir: "/home/u",
+  env: {},
+  readFile: (path) =>
+    path === LAYERS.global
+      ? '{ "webSearch": { "custom": { "bearerToken": "custom-token" } } }'
+      : path === LAYERS.project
+        ? '{ "webSearch": { "custom": { "baseUrl": "https://search.example/v1" } } }'
+        : undefined,
+});
+const SPLIT_PROBLEM = `webSearch.custom.baseUrl (${LAYERS.project}) and webSearch.custom.bearerToken (${LAYERS.global}) must be set in the same file`;
+
+test("3.4 custom: a split configuration names the diagnostic when custom is named, sending no request", async () => {
+  const { fetch, requests } = fakeFetch(results(["https://a.example/"]));
+  assert.equal(
+    await failure(call({ query: "q", backend: "custom" }, { fetch, config: SPLIT })),
+    `WebSearch: custom is not configured; ${SPLIT_PROBLEM}`,
+  );
+  assert.equal(requests.length, 0);
+});
+
+test("3.4 custom: auto skips a split custom, uses the next backend and sends nothing to its URL", async () => {
+  const { fetch, requests } = fakeFetch({
+    ...results(["https://a.example/"]),
+    [CUSTOM_URL]: () => json({ results: [{ title: "t", url: "https://c.example/" }] }),
+  });
+  const result = await call({ query: "q" }, { fetch, env: ALL_KEYS, config: SPLIT });
+  assert.equal(result.details.backend, "exa");
+  assert.deepEqual(result.details.skipped, ["custom"]);
+  assert.ok(requests.every((r) => !r.url.startsWith(CUSTOM_URL)));
+});
+
 test("3.4 custom: a failure falls back to the next backend and is reported in Tried", async () => {
   const { fetch } = fakeFetch({
     ...results(["https://a.example/"]),

@@ -170,8 +170,10 @@ function usable(name: BackendName, config: SearchConfig, env: Environment): bool
 }
 
 /** The routing error for a named backend that is not usable (specs/web-search.md#routing). */
-function unusableText(name: BackendName): string {
+function unusableText(name: BackendName, config: SearchConfig): string {
   if (isKeyed(name)) return `${name} has no API key; set ${keySources(name)}`;
+  if (config.customProblem !== undefined)
+    return `custom is not configured; ${config.customProblem}`;
   return `custom is not configured; set ${CUSTOM_SETTINGS}`;
 }
 
@@ -256,7 +258,7 @@ export async function runWebSearch(
 
   if (setting !== "auto") {
     if (!usable(setting, config, env))
-      throw new WebSearchError(`WebSearch: ${unusableText(setting)}`);
+      throw new WebSearchError(`WebSearch: ${unusableText(setting, config)}`);
     const key = keyOf(setting, config, env);
     try {
       const outcome = await run(BACKENDS[setting], input, key, config, signal, options);

@@ -47,6 +47,8 @@ export interface SearchConfig {
   readonly keys: Readonly<Partial<Record<KeyedBackend, string>>>;
   readonly googleModel?: string;
   readonly custom?: CustomSetting;
+  /** The diagnostic of a split `custom`, which stays unset (specs/web-search.md#configuration). */
+  readonly customProblem?: string;
   /** Each is reported as `pi-dent-web-search: <message>`. */
   readonly diagnostics: readonly string[];
 }
@@ -304,6 +306,15 @@ export function resolveConfig(layers: {
   }
 
   let custom: { custom?: CustomSetting } = {};
+  let customProblem: { customProblem?: string } = {};
+  /** specs/web-search.md#configuration: `baseUrl` and the token setting need the same owning file. */
+  const splitProblem = (key: string): string | undefined => {
+    const urlFile = ownerOf("custom", "baseUrl");
+    const tokenFile = ownerOf("custom", key);
+    return urlFile === tokenFile
+      ? undefined
+      : `webSearch.custom.baseUrl (${urlFile}) and webSearch.custom.${key} (${tokenFile}) must be set in the same file`;
+  };
   if (Object.hasOwn(settings, "custom")) {
     const object = settings.custom;
     if (isRecord(object)) {
@@ -331,16 +342,32 @@ export function resolveConfig(layers: {
           "webSearch.custom must not set both bearerToken and bearerTokenFile",
         );
       } else if (url !== undefined && token !== undefined) {
-        custom = { custom: { url, token } };
+        const problem = splitProblem("bearerToken");
+        if (problem === undefined) custom = { custom: { url, token } };
+        else customProblem = { customProblem: problem };
       } else if (url !== undefined && tokenFile !== undefined) {
-        custom = { custom: { url, tokenFile } };
+        const problem = splitProblem("bearerTokenFile");
+        if (problem === undefined) custom = { custom: { url, tokenFile } };
+        else customProblem = { customProblem: problem };
+      }
+      if (customProblem.customProblem !== undefined) {
+        // Why: the diagnostic has no `<file>: ` prefix and keeps this place in the order (specs/web-search.md#configuration).
+        diagnostics.push(customProblem.customProblem);
       }
       reportUnknown(["custom"], unknownKeys(object, CUSTOM_KEYS));
     } else report(["custom"], "webSearch.custom must be an object");
   }
 
   reportUnknown([], unknownKeys(settings, ROOT_KEYS));
-  return { ...backend, ...order, keys, ...googleModel, ...custom, diagnostics };
+  return {
+    ...backend,
+    ...order,
+    keys,
+    ...googleModel,
+    ...custom,
+    ...customProblem,
+    diagnostics,
+  };
 }
 
 /** Both layers read, parsed and resolved; called once per extension instance (specs/web-search.md#configuration). */
