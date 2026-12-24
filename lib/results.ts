@@ -1,6 +1,7 @@
 /** Cleaning, URLs, site and count (specs/web-search.md#results). */
 
 import type { RawResult } from "./backends.ts";
+import { redact } from "./http.ts";
 import { cleanHtmlText, cleanLine, cutSnippet } from "./text.ts";
 
 export interface SearchResult {
@@ -19,6 +20,8 @@ export interface ProcessOptions {
   readonly nativeSite: boolean;
   readonly site?: string | undefined;
   readonly count: number;
+  /** The key of the call, redacted from every field (specs/web-search.md#keys). */
+  readonly key?: string | undefined;
 }
 
 /** The serialised URL when it is absolute `http` or `https` (specs/web-search.md#urls). */
@@ -57,12 +60,13 @@ export function processResults(raw: readonly RawResult[], options: ProcessOption
     }
     seen.add(withoutFragment.href);
     const clean = item.html ? cleanHtmlText : cleanLine;
-    const title = clean(item.title);
+    // Redacted after cleaning, so a key split by tags or zero-width characters is found; before the cut.
+    const title = redact(clean(item.title), options.key);
     kept.push({
       result: {
         title: title === "" ? "(untitled)" : title,
-        url: url.href,
-        snippet: cutSnippet(clean(item.snippet)),
+        url: redact(url.href, options.key),
+        snippet: cutSnippet(redact(clean(item.snippet), options.key)),
       },
       host: url.hostname,
     });

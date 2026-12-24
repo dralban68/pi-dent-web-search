@@ -1,12 +1,14 @@
 /** specs/web-search.md#requests, specs/web-search.md#custom, specs/web-search.md#exa, specs/web-search.md#perplexity, specs/web-search.md#brave, specs/web-search.md#google and specs/web-search.md#duckduckgo: each backend's request, parsing and failures. */
 
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { promisify } from "node:util";
 
 import { layerPaths, loadSearchConfig, type SearchConfig } from "../lib/config.ts";
 import {
@@ -386,6 +388,156 @@ test("3.4 custom: a token file that cannot be read or holds no token fails befor
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("3.4 custom: a token path that is a directory fails as not a regular file, with no request", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-dent-web-search-token-"));
+  try {
+    const { fetch, requests } = fakeFetch({ [CUSTOM_URL]: () => json({ results: [] }) });
+    assert.equal(
+      await failure(
+        call(
+          { query: "q", backend: "custom" },
+          { fetch, config: { custom: { url: CUSTOM_URL, tokenFile: dir } } },
+        ),
+      ),
+      "WebSearch: custom failed: webSearch.custom.bearerTokenFile is not a regular file",
+    );
+    assert.equal(requests.length, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test(
+  "3.4 custom: a FIFO token path fails as not a regular file, with no request and no hang",
+  { skip: process.platform === "win32" },
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), "pi-dent-web-search-token-"));
+    try {
+      const fifo = join(dir, "fifo");
+      await promisify(execFile)("mkfifo", [fifo]);
+      const { fetch, requests } = fakeFetch({ [CUSTOM_URL]: () => json({ results: [] }) });
+      assert.equal(
+        await failure(
+          call(
+            { query: "q", backend: "custom" },
+            { fetch, config: { custom: { url: CUSTOM_URL, tokenFile: fifo } } },
+          ),
+        ),
+        "WebSearch: custom failed: webSearch.custom.bearerTokenFile is not a regular file",
+      );
+      assert.equal(requests.length, 0);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test("3.4 custom: a call aborted while its token file is read is cancelled, with no request", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-dent-web-search-token-"));
+  try {
+    const tokenFile = join(dir, "token");
+    await writeFile(tokenFile, `${KEY}\n`);
+    const { fetch, requests } = fakeFetch({ [CUSTOM_URL]: () => json({ results: [] }) });
+    const controller = new AbortController();
+    const pending = failure(
+      call(
+        { query: "q", backend: "custom" },
+        { fetch, signal: controller.signal, config: { custom: { url: CUSTOM_URL, tokenFile } } },
+      ),
+    );
+    controller.abort();
+    assert.equal(await pending, "WebSearch: cancelled");
+    assert.equal(requests.length, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+/** Results whose title, URL and snippet hold KEY, plain, split by tags, and split by zero-width characters. */
+const KEYED_ITEMS = [
+  { title: `Plain ${KEY}`, url: `https://plain.example/${KEY}`, snippet: `plain ${KEY}` },
+  {
+    title: `Tags ${KEY.slice(0, 10)}<b></b>${KEY.slice(10)}`,
+    url: "https://tags.example/",
+    snippet: `tags ${KEY.slice(0, 10)}<b></b>${KEY.slice(10)}`,
+  },
+  {
+    title: `Zero ${KEY.slice(0, 12)}\u200B${KEY.slice(12)}`,
+    url: "https://zero.example/",
+    snippet: `zero ${KEY.slice(0, 12)}\u200B${KEY.slice(12)}`,
+  },
+];
+
+const KEYED_EXPECTED = [
+  {
+    title: "Plain [redacted]",
+    url: "https://plain.example/[redacted]",
+    snippet: "plain [redacted]",
+  },
+  { title: "Tags [redacted]", url: "https://tags.example/", snippet: "tags [redacted]" },
+  { title: "Zero [redacted]", url: "https://zero.example/", snippet: "zero [redacted]" },
+];
+
+/** The reply of each backend whose results carry `items`; `highlights` is the snippet of Exa-shaped bodies. */
+function keyedReply(items: readonly { title: string; url: string; snippet: string }[]) {
+  return json({
+    results: items.map(({ title, url, snippet }) => ({ title, url, highlights: [snippet] })),
+  });
+}
+
+test("3.4 custom: a token in a title, URL or snippet is redacted, plain or split, from text and details", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-dent-web-search-token-"));
+  try {
+    const tokenFile = join(dir, "token");
+    await writeFile(tokenFile, `${KEY}\n`);
+    const { fetch, requests } = fakeFetch({ [CUSTOM_URL]: () => keyedReply(KEYED_ITEMS) });
+    const result = await call(
+      { query: "q", backend: "custom" },
+      { fetch, config: { custom: { url: CUSTOM_URL, tokenFile } } },
+    );
+    assert.deepEqual(result.details.results, KEYED_EXPECTED);
+    assert.ok(!textOf(result).includes(KEY));
+    assertKeyHidden(result, requests);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("3.3 exa: a key in a title, URL or snippet is redacted, plain or split, from text and details", async () => {
+  const { fetch, requests } = fakeFetch({ [EXA_URL]: () => keyedReply(KEYED_ITEMS) });
+  const result = await call({ query: "q", backend: "exa" }, { fetch, env: { EXA_API_KEY: KEY } });
+  assert.deepEqual(result.details.results, KEYED_EXPECTED);
+  assert.ok(!textOf(result).includes(KEY));
+  assertKeyHidden(result, requests);
+});
+
+for (const backend of ["custom", "exa"] as const) {
+  test(`3.4 ${backend}: a key straddling the 300-character snippet cut leaves no part of it`, async () => {
+    const dir = await mkdtemp(join(tmpdir(), "pi-dent-web-search-token-"));
+    try {
+      const tokenFile = join(dir, "token");
+      await writeFile(tokenFile, `${KEY}\n`);
+      const snippet = `${"a".repeat(285)}${KEY}${"b".repeat(40)}`;
+      const { fetch } = fakeFetch({
+        [CUSTOM_URL]: () => keyedReply([{ title: "t", url: "https://a.example/", snippet }]),
+        [EXA_URL]: () => keyedReply([{ title: "t", url: "https://a.example/", snippet }]),
+      });
+      const options =
+        backend === "custom"
+          ? { config: { custom: { url: CUSTOM_URL, tokenFile } } }
+          : { env: { EXA_API_KEY: KEY } };
+      const result = await call({ query: "q", backend }, { fetch, ...options });
+      const cut = result.details.results[0]?.snippet ?? "";
+      assert.ok(cut.length <= 301, cut);
+      for (let length = 3; length <= KEY.length; length++) {
+        assert.ok(!cut.includes(KEY.slice(0, length)), `a part of the key in ${cut}`);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+}
 
 test("3.4 custom: a call that does not answer holds the search for 90 s, then fails", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

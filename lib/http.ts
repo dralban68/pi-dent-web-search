@@ -111,7 +111,8 @@ function describe(error: unknown): string {
   return cleanLine(detail === undefined ? error.message : `${error.message} (${detail})`);
 }
 
-function combined(scope: CallScope): AbortSignal {
+/** Aborts with the call's signal or its time limit, whichever comes first. */
+export function combined(scope: CallScope): AbortSignal {
   return scope.signal === undefined
     ? scope.deadline
     : AbortSignal.any([scope.signal, scope.deadline]);

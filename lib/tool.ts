@@ -9,7 +9,7 @@ import type { AgentToolResult, ToolDefinition } from "@earendil-works/pi-coding-
 import { Text } from "@earendil-works/pi-tui";
 import { Type, type TUnsafe } from "typebox";
 
-import { BACKENDS, callBackend, type Backend } from "./backends.ts";
+import { BACKENDS, bearerTokenOf, callBackend, type Backend } from "./backends.ts";
 import type { Environment, SearchConfig } from "./config.ts";
 import { BackendFailure, Cancelled, withCallScope, type FetchFunction } from "./http.ts";
 import {
@@ -198,36 +198,41 @@ async function run(
   if (recency !== undefined && !backend.nativeRecency) {
     notices.push(`Recency: ${backend.name} has no recency filter; "${recency}" was ignored.`);
   }
-  const answer = await withCallScope(
+  const call = await withCallScope(
     options.fetch ?? globalThis.fetch,
     signal,
     key,
     backend.timeLimitMs,
-    (scope) =>
-      callBackend(
+    async (scope) => {
+      // The bearer token of `custom` is the call's key; it is read inside the call's time limit.
+      const callKey = backend.name === "custom" ? await bearerTokenOf(config.custom, scope) : key;
+      const answer = await callBackend(
         backend,
         {
           query: input.query,
           count: input.count,
           site: input.site,
           recency: backend.nativeRecency ? recency : undefined,
-          key,
+          key: callKey,
           googleModel: config.googleModel,
-          custom: config.custom,
+          customUrl: config.custom?.url,
           now: options.now ?? Date.now,
         },
-        scope,
-      ),
+        { ...scope, key: callKey },
+      );
+      return { answer, key: callKey };
+    },
   );
-  const processed = processResults(answer.results, {
+  const processed = processResults(call.answer.results, {
     backend: backend.name,
     nativeSite: backend.nativeSite,
     site: input.site,
     count: input.count,
+    key: call.key,
   });
   return {
     results: processed.results,
-    notices: [...notices, ...answer.notices, ...processed.notices],
+    notices: [...notices, ...call.answer.notices, ...processed.notices],
   };
 }
 

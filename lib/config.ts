@@ -202,7 +202,6 @@ function requestUrl(value: unknown): string | undefined {
     if (url.protocol !== "https:" || url.username !== "" || url.password !== "") return undefined;
     return `${url.origin}${url.pathname.replace(/\/+$/, "")}/search`;
   } catch {
-    // specs/web-search.md#configuration: a value that is not a URL is reported by the caller.
     return undefined;
   }
 }

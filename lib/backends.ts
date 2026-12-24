@@ -3,7 +3,7 @@
  * read from its response, before the cleaning of specs/web-search.md#results.
  */
 
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 
 import { parseHTML } from "linkedom";
 
@@ -14,6 +14,7 @@ import {
   Cancelled,
   DEFAULT_TIMEOUT_MS,
   USER_AGENT,
+  combined,
   isOk,
   parseJson,
   requestError,
@@ -43,7 +44,8 @@ export interface SearchInput {
   readonly recency?: Recency | undefined;
   readonly key?: string | undefined;
   readonly googleModel?: string | undefined;
-  readonly custom?: CustomSetting | undefined;
+  /** The request URL of `custom` (specs/web-search.md#custom). */
+  readonly customUrl?: string | undefined;
   readonly now: () => number;
 }
 
@@ -159,15 +161,54 @@ const exa: Backend = {
   },
 };
 
-/** The token of `custom`: its setting, or the file's content read anew (specs/web-search.md#custom). */
-async function bearerTokenOf(setting: CustomSetting): Promise<string> {
+function cannotRead(error: unknown): BackendFailure {
+  const code = isRecord(error) && typeof error.code === "string" ? error.code : "unknown";
+  return new BackendFailure(`cannot read webSearch.custom.bearerTokenFile: ${code}`);
+}
+
+/** Settles with `work()`, or rejects as soon as `signal` aborts; the listener is removed after. */
+async function untilAborted<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+  if (signal.aborted) throw new Error("aborted");
+  let onAbort = (): void => {};
+  const aborted = new Promise<never>((_resolve, reject) => {
+    onAbort = () => reject(new Error("aborted"));
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  try {
+    return await Promise.race([work(), aborted]);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
+/** The file's content, when the path is a regular file; it is not opened otherwise (specs/web-search.md#custom). */
+async function readTokenFile(path: string, signal: AbortSignal): Promise<string> {
+  const info = await stat(path).catch((error: unknown) => {
+    throw cannotRead(error);
+  });
+  if (!info.isFile()) {
+    throw new BackendFailure("webSearch.custom.bearerTokenFile is not a regular file");
+  }
+  return readFile(path, { encoding: "utf8", signal }).catch((error: unknown) => {
+    throw cannotRead(error);
+  });
+}
+
+/** The token of `custom`: its setting, or the file's content read anew for this call (specs/web-search.md#custom). */
+export async function bearerTokenOf(
+  setting: CustomSetting | undefined,
+  scope: CallScope,
+): Promise<string> {
+  if (setting === undefined) throw new BackendFailure("custom is not configured");
   if ("token" in setting) return setting.token;
+  const path = setting.tokenFile;
+  const signal = combined(scope);
   let content: string;
   try {
-    content = await readFile(setting.tokenFile, "utf8");
+    content = await untilAborted(signal, () => readTokenFile(path, signal));
   } catch (error) {
-    const code = isRecord(error) && typeof error.code === "string" ? error.code : "unknown";
-    throw new BackendFailure(`cannot read webSearch.custom.bearerTokenFile: ${code}`);
+    if (error instanceof BackendFailure) throw error;
+    throw requestError(scope, error);
   }
   const token = content.trim();
   if (!isBearerToken(token)) {
@@ -187,15 +228,12 @@ const custom: Backend = {
   ],
   timeLimitMs: CUSTOM_TIMEOUT_MS,
   async search(input, scope) {
-    const setting = input.custom;
-    if (setting === undefined) throw new BackendFailure("custom is not configured");
-    const token = await bearerTokenOf(setting);
-    // specs/web-search.md#keys: the token is a key, redacted from every failure reason.
+    if (input.customUrl === undefined) throw new BackendFailure("custom is not configured");
     const json = await postJson(
       this,
-      { ...scope, key: token },
-      setting.url,
-      { Authorization: `Bearer ${token}` },
+      scope,
+      input.customUrl,
+      { Authorization: `Bearer ${input.key ?? ""}` },
       exaBody(input),
     );
     return exaResults(

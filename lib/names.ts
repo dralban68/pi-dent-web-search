@@ -32,7 +32,7 @@ export const DAY_MS = 86_400_000;
 export const CUSTOM_SETTINGS =
   "webSearch.custom.baseUrl and webSearch.custom.bearerToken or webSearch.custom.bearerTokenFile";
 
-/** specs/web-search.md#custom: a bearer token, before trimming. */
+/** specs/web-search.md#custom */
 const BEARER_TOKEN = /^[A-Za-z0-9\-._~+/]+=*$/;
 
 export function isBearerToken(value: string): boolean {
