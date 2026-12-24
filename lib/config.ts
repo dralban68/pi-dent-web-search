@@ -10,20 +10,28 @@
 
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { parseTree, type Node, type ParseError } from "jsonc-parser";
 
 import {
   BACKEND_NAMES,
   KEYED_BACKENDS,
   isBackendName,
+  isBearerToken,
   type BackendName,
   type BackendSetting,
   type KeyedBackend,
 } from "./names.ts";
 
 const ROOT_KEY = "webSearch";
-const ROOT_KEYS: readonly string[] = ["backend", "order", ...KEYED_BACKENDS];
+const ROOT_KEYS: readonly string[] = ["backend", "order", "custom", ...KEYED_BACKENDS];
+const CUSTOM_KEYS: readonly string[] = ["baseUrl", "bearerToken", "bearerTokenFile"];
+
+/** `webSearch.custom` when fully configured; `url` is the request URL (specs/web-search.md#custom). */
+export type CustomSetting = { readonly url: string } & (
+  | { readonly token: string }
+  | { readonly tokenFile: string }
+);
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -38,6 +46,7 @@ export interface SearchConfig {
   /** `webSearch.<backend>.apiKey`, trimmed. */
   readonly keys: Readonly<Partial<Record<KeyedBackend, string>>>;
   readonly googleModel?: string;
+  readonly custom?: CustomSetting;
   /** Each is reported as `pi-dent-web-search: <message>`. */
   readonly diagnostics: readonly string[];
 }
@@ -182,6 +191,32 @@ function nonEmpty(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
 }
 
+/** The request URL of a `baseUrl` (specs/web-search.md#custom), or `undefined` when it is not such a URL. */
+function requestUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
+  // specs/web-search.md#configuration: a bare trailing `?` or `#` counts as a query or fragment.
+  if (text.includes("?") || text.includes("#")) return undefined;
+  try {
+    const url = new URL(text);
+    if (url.protocol !== "https:" || url.username !== "" || url.password !== "") return undefined;
+    return `${url.origin}${url.pathname.replace(/\/+$/, "")}/search`;
+  } catch {
+    // specs/web-search.md#configuration: a value that is not a URL is reported by the caller.
+    return undefined;
+  }
+}
+
+function bearerTokenText(value: unknown): string | undefined {
+  const token = typeof value === "string" ? value.trim() : "";
+  return isBearerToken(token) ? token : undefined;
+}
+
+function absolutePathText(value: unknown): string | undefined {
+  const path = typeof value === "string" ? value.trim() : "";
+  return isAbsolute(path) ? path : undefined;
+}
+
 function unknownKeys(object: Record<string, unknown>, known: readonly string[]): string[] {
   return Object.keys(object)
     .filter((key) => !known.includes(key))
@@ -269,8 +304,44 @@ export function resolveConfig(layers: {
     reportUnknown([name], unknownKeys(object, known));
   }
 
+  let custom: { custom?: CustomSetting } = {};
+  if (Object.hasOwn(settings, "custom")) {
+    const object = settings.custom;
+    if (isRecord(object)) {
+      const url = requestUrl(object.baseUrl);
+      if (Object.hasOwn(object, "baseUrl") && url === undefined) {
+        report(
+          ["custom", "baseUrl"],
+          "webSearch.custom.baseUrl must be an https URL without credentials, query or fragment",
+        );
+      }
+      const token = bearerTokenText(object.bearerToken);
+      if (Object.hasOwn(object, "bearerToken") && token === undefined) {
+        report(["custom", "bearerToken"], "webSearch.custom.bearerToken must be a bearer token");
+      }
+      const tokenFile = absolutePathText(object.bearerTokenFile);
+      if (Object.hasOwn(object, "bearerTokenFile") && tokenFile === undefined) {
+        report(
+          ["custom", "bearerTokenFile"],
+          "webSearch.custom.bearerTokenFile must be an absolute path",
+        );
+      }
+      if (token !== undefined && tokenFile !== undefined) {
+        report(
+          ["custom", "bearerToken"],
+          "webSearch.custom must not set both bearerToken and bearerTokenFile",
+        );
+      } else if (url !== undefined && token !== undefined) {
+        custom = { custom: { url, token } };
+      } else if (url !== undefined && tokenFile !== undefined) {
+        custom = { custom: { url, tokenFile } };
+      }
+      reportUnknown(["custom"], unknownKeys(object, CUSTOM_KEYS));
+    } else report(["custom"], "webSearch.custom must be an object");
+  }
+
   reportUnknown([], unknownKeys(settings, ROOT_KEYS));
-  return { ...backend, ...order, keys, ...googleModel, diagnostics };
+  return { ...backend, ...order, keys, ...googleModel, ...custom, diagnostics };
 }
 
 /** Both layers read, parsed and resolved; called once per extension instance (specs/web-search.md#configuration). */

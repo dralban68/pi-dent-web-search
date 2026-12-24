@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 
 import { cleanHtmlText, cleanLine } from "./text.ts";
 
-export const CALL_TIMEOUT_MS = 15_000;
+export const DEFAULT_TIMEOUT_MS = 15_000;
+export const CUSTOM_TIMEOUT_MS = 90_000;
 export const MAX_BODY_BYTES = 2_097_152;
 const MESSAGE_CHARS = 200;
 
@@ -58,6 +59,7 @@ export interface CallScope {
   readonly signal: AbortSignal | undefined;
   /** Aborted when the call's time limit passes. */
   readonly deadline: AbortSignal;
+  readonly limitMs: number;
   readonly key: string | undefined;
 }
 
@@ -74,18 +76,19 @@ export interface HttpResponse {
   readonly text: string;
 }
 
-/** Runs `operation` under a fresh 15 s limit and the tool's signal. */
+/** Runs `operation` under a fresh `limitMs` limit and the tool's signal. */
 export async function withCallScope<T>(
   fetch: FetchFunction,
   signal: AbortSignal | undefined,
   key: string | undefined,
+  limitMs: number,
   operation: (scope: CallScope) => Promise<T>,
 ): Promise<T> {
   if (signal?.aborted === true) throw new Cancelled();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), CALL_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), limitMs);
   try {
-    return await operation({ fetch, signal, deadline: controller.signal, key });
+    return await operation({ fetch, signal, deadline: controller.signal, limitMs, key });
   } finally {
     clearTimeout(timer);
   }
@@ -96,7 +99,7 @@ export function requestError(scope: CallScope, error: unknown): Error {
   if (error instanceof BackendFailure || error instanceof Cancelled) return error;
   if (scope.signal?.aborted === true) return new Cancelled();
   if (scope.deadline.aborted) {
-    return new BackendFailure(`timed out after ${CALL_TIMEOUT_MS / 1000} s`);
+    return new BackendFailure(`timed out after ${scope.limitMs / 1000} s`);
   }
   return new BackendFailure(`network error: ${redact(describe(error), scope.key)}`);
 }
@@ -170,16 +173,20 @@ function stringAt(body: unknown, path: readonly string[]): string | undefined {
 /** specs/web-search.md#requests: the failure for a status outside 200–299, with the backend's message. */
 export function statusFailure(
   response: HttpResponse,
-  messagePath: readonly string[],
+  messagePaths: readonly (readonly string[])[],
   key: string | undefined,
 ): BackendFailure {
-  let message: string | undefined;
+  let body: unknown;
   try {
-    message = stringAt(JSON.parse(response.text), messagePath);
+    body = JSON.parse(response.text);
   } catch {
     // An error body that is not JSON has no message; the status alone is the reason.
-    message = undefined;
+    body = undefined;
   }
+  const parts = messagePaths
+    .map((path) => stringAt(body, path))
+    .filter((part): part is string => part !== undefined && part !== "");
+  const message = parts.length === 0 ? undefined : parts.join(": ");
   const head = response.status === 429 ? "HTTP 429 (rate limited)" : `HTTP ${response.status}`;
   const cleaned = message === undefined ? "" : redact(cleanHtmlText(message), key);
   if (cleaned === "") return new BackendFailure(head);

@@ -1,10 +1,14 @@
-/** specs/web-search.md#requests, specs/web-search.md#exa, specs/web-search.md#perplexity, specs/web-search.md#brave, specs/web-search.md#google and specs/web-search.md#duckduckgo: each backend's request, parsing and failures. */
+/** specs/web-search.md#requests, specs/web-search.md#custom, specs/web-search.md#exa, specs/web-search.md#perplexity, specs/web-search.md#brave, specs/web-search.md#google and specs/web-search.md#duckduckgo: each backend's request, parsing and failures. */
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { layerPaths, loadSearchConfig, type SearchConfig } from "../lib/config.ts";
 import {
   BRAVE_URL,
   DUCKDUCKGO_URL,
@@ -22,6 +26,7 @@ import {
 } from "./helpers.ts";
 
 const KEY = "sk-test-0123456789abcdef";
+const CUSTOM_URL = "https://search.example/v1/search";
 const QUERY = "node.js fs.watch recursive";
 const PKG = JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8"));
 const UA = new RegExp(
@@ -98,7 +103,317 @@ test("3.3 exa: site and recency sent as includeDomains and startPublishedDate", 
   assert.equal(body.startPublishedDate, "2026-11-19T12:00:00.000Z");
 });
 
-test("3.4 perplexity: request shape, Bearer key, and the fixture parsed", async () => {
+function customConfig(baseUrl: string): SearchConfig {
+  const text = JSON.stringify({ webSearch: { custom: { baseUrl, bearerToken: KEY } } });
+  return loadSearchConfig({
+    cwd: "/work",
+    homeDir: "/home/u",
+    env: {},
+    readFile: (path) => (path === layerPaths("/work", "/home/u", {}).global ? text : undefined),
+  });
+}
+
+function silentFetch(): { fetch: typeof globalThis.fetch; asked: Promise<void> } {
+  let ask: () => void = () => {};
+  const asked = new Promise<void>((resolve) => {
+    ask = resolve;
+  });
+  const fetch = (_input: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      ask();
+      init?.signal?.addEventListener("abort", () =>
+        reject(new DOMException("This operation was aborted", "AbortError")),
+      );
+    });
+  return { fetch: fetch as typeof globalThis.fetch, asked };
+}
+
+async function settledAfterTicks(
+  promise: Promise<unknown>,
+  mock: { tick(ms: number): void },
+  ms: number,
+): Promise<boolean> {
+  let settled = false;
+  promise.then(
+    () => {
+      settled = true;
+    },
+    () => {
+      settled = true;
+    },
+  );
+  mock.tick(ms);
+  await new Promise((resolve) => setImmediate(resolve));
+  return settled;
+}
+
+test("3.4 custom: POST with the bearer token, Exa's body with no optional field, the fixture parsed", async () => {
+  const { fetch, requests } = fakeFetch({
+    [CUSTOM_URL]: () => json(JSON.parse(fixture("exa.json"))),
+  });
+  const result = await call(
+    { query: ` ${QUERY} `, backend: "custom" },
+    { fetch, config: { custom: { url: CUSTOM_URL, token: KEY } } },
+  );
+  const [request] = requests;
+  assert.equal(request?.method, "POST");
+  assert.equal(request?.url, CUSTOM_URL);
+  assert.equal(request?.headers.authorization, `Bearer ${KEY}`);
+  assert.equal(request?.headers["content-type"], "application/json");
+  assert.equal(request?.headers.accept, "application/json");
+  assert.match(request?.headers["user-agent"] ?? "", UA);
+  assert.deepEqual(JSON.parse(request?.body ?? ""), {
+    query: QUERY,
+    type: "auto",
+    numResults: 5,
+    contents: { highlights: true },
+  });
+  assert.equal(result.details.backend, "custom");
+  assert.equal(result.details.results.length, 3);
+  assertKeyHidden(result, requests);
+});
+
+test("3.4 custom: the URL is the base URL without trailing slashes, then /search", async () => {
+  for (const [baseUrl, url] of [
+    ["https://search.example/v1", CUSTOM_URL],
+    ["https://search.example/v1/", CUSTOM_URL],
+    ["https://search.example/v1//", CUSTOM_URL],
+    ["https://search.example/", "https://search.example/search"],
+  ] as const) {
+    const { fetch, requests } = fakeFetch({ [url]: () => json({ results: [] }) });
+    await call({ query: "q", backend: "custom" }, { fetch, config: customConfig(baseUrl) });
+    assert.equal(requests[0]?.url, url);
+  }
+});
+
+test("3.4 custom: site and recency sent as includeDomains and startPublishedDate; count 20", async () => {
+  const { fetch, requests } = fakeFetch({ [CUSTOM_URL]: () => json({ results: [] }) });
+  await call(
+    { query: QUERY, backend: "custom", count: 20, site: "NodeJS.org", recency: "week" },
+    {
+      fetch,
+      config: { custom: { url: CUSTOM_URL, token: KEY } },
+      now: () => Date.parse("2026-11-26T12:00:00.000Z"),
+    },
+  );
+  assert.deepEqual(JSON.parse(requests[0]?.body ?? ""), {
+    query: QUERY,
+    type: "auto",
+    numResults: 20,
+    contents: { highlights: true },
+    includeDomains: ["nodejs.org"],
+    startPublishedDate: "2026-11-19T12:00:00.000Z",
+  });
+});
+
+test("3.4 custom: the body reaches a loopback server whole, with Content-Length and no Transfer-Encoding", async (t) => {
+  const received: { length: string | undefined; chunked: string | undefined; body: string }[] = [];
+  const server = createServer((request, response) => {
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk: string) => {
+      body += chunk;
+    });
+    request.on("end", () => {
+      received.push({
+        length: request.headers["content-length"],
+        chunked: request.headers["transfer-encoding"],
+        body,
+      });
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ results: [] }));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const address = server.address();
+  assert.ok(typeof address === "object" && address !== null);
+  const origin = `http://127.0.0.1:${address.port}`;
+  const forward = ((input: string | URL | Request, init?: RequestInit) =>
+    globalThis.fetch(
+      `${origin}${new URL(String(input)).pathname}`,
+      init,
+    )) as typeof globalThis.fetch;
+  const query = "café 北京 🚀";
+  await call(
+    { query, backend: "custom" },
+    { fetch: forward, config: { custom: { url: CUSTOM_URL, token: KEY } } },
+  );
+  const expected = JSON.stringify({
+    query,
+    type: "auto",
+    numResults: 5,
+    contents: { highlights: true },
+  });
+  assert.ok(Buffer.byteLength(expected) > expected.length);
+  assert.equal(received.length, 1);
+  assert.equal(received[0]?.length, String(Buffer.byteLength(expected)));
+  assert.equal(received[0]?.chunked, undefined);
+  assert.equal(received[0]?.body, expected);
+});
+
+test("3.4 custom: the snippet is the first non-empty of highlights, summary, text; no title gives untitled", async () => {
+  const { fetch } = fakeFetch({
+    [CUSTOM_URL]: () =>
+      json({
+        results: [
+          { title: "A", url: "https://a.example/", highlights: ["one", 2, "two"], summary: "s" },
+          { title: "B", url: "https://b.example/", highlights: [" "], summary: " ", text: "t" },
+          { title: "C", url: "https://c.example/", summary: "sum", text: "t" },
+          { url: "https://d.example/", text: "" },
+          "not an object",
+        ],
+      }),
+  });
+  const result = await call(
+    { query: "q", backend: "custom" },
+    { fetch, config: { custom: { url: CUSTOM_URL, token: KEY } } },
+  );
+  assert.deepEqual(result.details.results, [
+    { title: "A", url: "https://a.example/", snippet: "one two" },
+    { title: "B", url: "https://b.example/", snippet: "t" },
+    { title: "C", url: "https://c.example/", snippet: "sum" },
+    { title: "(untitled)", url: "https://d.example/", snippet: "" },
+  ]);
+});
+
+test("3.4 custom: a body of the wrong shape or not JSON is unparsable", async () => {
+  for (const reply of [
+    () => json({ error: "no results array" }),
+    () => json(["unexpected"]),
+    () => html("<html>oops</html>"),
+  ]) {
+    const { fetch } = fakeFetch({ [CUSTOM_URL]: reply });
+    const message = await failure(
+      call(
+        { query: "q", backend: "custom" },
+        { fetch, config: { custom: { url: CUSTOM_URL, token: KEY } } },
+      ),
+    );
+    assert.match(message, /^WebSearch: custom failed: unparsable response: /);
+  }
+});
+
+for (const status of [400, 401, 403, 429, 502, 503, 504]) {
+  test(`3.4 custom: HTTP ${status} with a JSON error gives its code and message; HTML gives the status`, async () => {
+    const head = status === 429 ? "HTTP 429 (rate limited)" : `HTTP ${status}`;
+    const config = { custom: { url: CUSTOM_URL, token: KEY } };
+    const withJson = fakeFetch({
+      [CUSTOM_URL]: () => json({ error: { code: "E_CODE", message: "Bad request" } }, status),
+    });
+    assert.equal(
+      await failure(call({ query: "q", backend: "custom" }, { fetch: withJson.fetch, config })),
+      `WebSearch: custom failed: ${head}: E_CODE: Bad request`,
+    );
+    const withHtml = fakeFetch({ [CUSTOM_URL]: () => html("<html>gateway</html>", status) });
+    assert.equal(
+      await failure(call({ query: "q", backend: "custom" }, { fetch: withHtml.fetch, config })),
+      `WebSearch: custom failed: ${head}`,
+    );
+  });
+}
+
+test("3.4 custom: a token echoed in an error message is redacted", async () => {
+  const { fetch, requests } = fakeFetch({
+    [CUSTOM_URL]: () => json({ error: { code: "AUTH", message: `token ${KEY} rejected` } }, 401),
+  });
+  const message = await failure(
+    call(
+      { query: "q", backend: "custom" },
+      { fetch, config: { custom: { url: CUSTOM_URL, token: KEY } } },
+    ),
+  );
+  assert.equal(message, "WebSearch: custom failed: HTTP 401: AUTH: token [redacted] rejected");
+  assertKeyHidden(message, requests);
+});
+
+test("3.4 custom: the token file is read anew for each call; its new token is sent", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-dent-web-search-token-"));
+  try {
+    const file = join(dir, "token");
+    await writeFile(file, `${KEY}\n`);
+    const { fetch, requests } = fakeFetch({ [CUSTOM_URL]: () => json({ results: [] }) });
+    const config = { custom: { url: CUSTOM_URL, tokenFile: file } };
+    await call({ query: "q", backend: "custom" }, { fetch, config });
+    await writeFile(file, "second-token_1\n");
+    await call({ query: "q", backend: "custom" }, { fetch, config });
+    assert.deepEqual(
+      requests.map((r) => r.headers.authorization),
+      [`Bearer ${KEY}`, "Bearer second-token_1"],
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("3.4 custom: a token file that cannot be read or holds no token fails before any request", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-dent-web-search-token-"));
+  try {
+    const empty = join(dir, "empty");
+    const multi = join(dir, "multi");
+    await writeFile(empty, " \n");
+    await writeFile(multi, `${KEY}\nfile-secret-line\n`);
+    const cases: [string, string][] = [
+      [
+        join(dir, "missing"),
+        "WebSearch: custom failed: cannot read webSearch.custom.bearerTokenFile: ENOENT",
+      ],
+      [
+        empty,
+        "WebSearch: custom failed: webSearch.custom.bearerTokenFile does not hold a bearer token",
+      ],
+      [
+        multi,
+        "WebSearch: custom failed: webSearch.custom.bearerTokenFile does not hold a bearer token",
+      ],
+    ];
+    for (const [tokenFile, reason] of cases) {
+      const { fetch, requests } = fakeFetch({ [CUSTOM_URL]: () => json({ results: [] }) });
+      const message = await failure(
+        call(
+          { query: "q", backend: "custom" },
+          { fetch, config: { custom: { url: CUSTOM_URL, tokenFile } } },
+        ),
+      );
+      assert.equal(message, reason);
+      assert.ok(!message.includes("file-secret-line"));
+      assert.equal(requests.length, 0);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("3.4 custom: a call that does not answer holds the search for 90 s, then fails", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { fetch, asked } = silentFetch();
+  const pending = failure(
+    call(
+      { query: "q", backend: "custom" },
+      { fetch, config: { custom: { url: CUSTOM_URL, token: KEY } } },
+    ),
+  );
+  await asked;
+  assert.equal(await settledAfterTicks(pending, t.mock.timers, 60_000), false);
+  assert.equal(await settledAfterTicks(pending, t.mock.timers, 29_999), false);
+  t.mock.timers.tick(1);
+  assert.equal(await pending, "WebSearch: custom failed: timed out after 90 s");
+});
+
+test("3.2 duckduckgo: a call that does not answer fails after 15 s", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { fetch, asked } = silentFetch();
+  const pending = failure(call({ query: "q", backend: "duckduckgo" }, { fetch }));
+  await asked;
+  assert.equal(await settledAfterTicks(pending, t.mock.timers, 14_999), false);
+  t.mock.timers.tick(1);
+  assert.equal(await pending, "WebSearch: duckduckgo failed: timed out after 15 s");
+});
+
+test("3.5 perplexity: request shape, Bearer key, and the fixture parsed", async () => {
   const { fetch, requests } = fakeFetch({
     [PERPLEXITY_URL]: () => json(JSON.parse(fixture("perplexity.json"))),
   });
@@ -129,7 +444,7 @@ test("3.4 perplexity: request shape, Bearer key, and the fixture parsed", async 
   assertKeyHidden(result, requests);
 });
 
-test("3.5 brave: GET with q, count, freshness, X-Subscription-Token, and the fixture parsed", async () => {
+test("3.6 brave: GET with q, count, freshness, X-Subscription-Token, and the fixture parsed", async () => {
   const { fetch, requests } = fakeFetch({
     [BRAVE_URL]: () => json(JSON.parse(fixture("brave.json"))),
   });
@@ -158,7 +473,7 @@ test("3.5 brave: GET with q, count, freshness, X-Subscription-Token, and the fix
   assertKeyHidden(result, requests);
 });
 
-test("3.5 brave: a body without web has no results", async () => {
+test("3.6 brave: a body without web has no results", async () => {
   const { fetch } = fakeFetch({
     [BRAVE_URL]: () => json({ type: "search", query: { original: "x" } }),
   });
@@ -181,7 +496,7 @@ function geminiRoutes(locations: Record<string, string | null>) {
   });
 }
 
-test("3.6 google: generateContent with google_search, x-goog-api-key, redirect links resolved", async () => {
+test("3.7 google: generateContent with google_search, x-goog-api-key, redirect links resolved", async () => {
   const { fetch, requests } = geminiRoutes({
     [`${REDIRECT_URL}AUZIYQGk3fqT0aQ1`]:
       "https://nodejs.org/api/fs.html#fswatchfilename-options-listener",
@@ -231,7 +546,7 @@ test("3.6 google: generateContent with google_search, x-goog-api-key, redirect l
   assertKeyHidden(result, requests);
 });
 
-test("3.6 google: an unresolved redirect link is kept with a notice; the model setting is used", async () => {
+test("3.7 google: an unresolved redirect link is kept with a notice; the model setting is used", async () => {
   const { fetch, requests } = geminiRoutes({
     [`${REDIRECT_URL}AUZIYQGk3fqT0aQ1`]: "https://nodejs.org/api/fs.html",
     [`${REDIRECT_URL}AUZIYQHx9b2LmW7c`]: null,
@@ -256,7 +571,7 @@ test("3.6 google: an unresolved redirect link is kept with a notice; the model s
   ]);
 });
 
-test("3.6 google: GEMINI_API_KEY wins over GOOGLE_API_KEY, and a setting over both", async () => {
+test("3.7 google: GEMINI_API_KEY wins over GOOGLE_API_KEY, and a setting over both", async () => {
   const { fetch, requests } = geminiRoutes({});
   await call(
     { query: "q", backend: "google" },
@@ -270,7 +585,7 @@ test("3.6 google: GEMINI_API_KEY wins over GOOGLE_API_KEY, and a setting over bo
   assert.deepEqual(keys, ["g1", "set"]);
 });
 
-test("3.7 duckduckgo: form POST with no key, ads skipped, uddg targets, the fixture parsed", async () => {
+test("3.8 duckduckgo: form POST with no key, ads skipped, uddg targets, the fixture parsed", async () => {
   const { fetch, requests } = fakeFetch({
     [DUCKDUCKGO_URL]: () => html(fixture("duckduckgo.html")),
   });
@@ -292,7 +607,7 @@ test("3.7 duckduckgo: form POST with no key, ads skipped, uddg targets, the fixt
   assert.deepEqual(result.details.notices, ["Site: dropped 2 results outside github.com."]);
 });
 
-test("3.7 duckduckgo: every result of the fixture in order, entities decoded", async () => {
+test("3.8 duckduckgo: every result of the fixture in order, entities decoded", async () => {
   const { fetch } = fakeFetch({ [DUCKDUCKGO_URL]: () => html(fixture("duckduckgo.html")) });
   const result = await call({ query: QUERY, backend: "duckduckgo", count: 10 }, { fetch });
   assert.deepEqual(
@@ -307,7 +622,7 @@ test("3.7 duckduckgo: every result of the fixture in order, entities decoded", a
   assert.ok(result.details.results[2]?.snippet.startsWith("I'm trying to write a node.js script"));
 });
 
-test("3.7 duckduckgo: a bot check (202 or challenge page) fails as rate limited", async () => {
+test("3.8 duckduckgo: a bot check (202 or challenge page) fails as rate limited", async () => {
   const challenge =
     '<html><body><form id="challenge-form"><div class="anomaly-modal__box"></div></form></body></html>';
   for (const status of [202, 200]) {
@@ -319,7 +634,7 @@ test("3.7 duckduckgo: a bot check (202 or challenge page) fails as rate limited"
   }
 });
 
-test("3.7 duckduckgo: a page without a result list is unparsable; a no-results page is empty", async () => {
+test("3.8 duckduckgo: a page without a result list is unparsable; a no-results page is empty", async () => {
   const { fetch } = fakeFetch({
     [DUCKDUCKGO_URL]: () => html("<html><body><p>Changed layout</p></body></html>"),
   });

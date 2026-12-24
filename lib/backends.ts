@@ -1,13 +1,18 @@
 /**
- * The backends (specs/web-search.md#exa, specs/web-search.md#perplexity, specs/web-search.md#brave, specs/web-search.md#google and specs/web-search.md#duckduckgo): each one's request and the results
+ * The backends (specs/web-search.md#custom, specs/web-search.md#exa, specs/web-search.md#perplexity, specs/web-search.md#brave, specs/web-search.md#google and specs/web-search.md#duckduckgo): each one's request and the results
  * read from its response, before the cleaning of specs/web-search.md#results.
  */
 
+import { readFile } from "node:fs/promises";
+
 import { parseHTML } from "linkedom";
 
+import type { CustomSetting } from "./config.ts";
 import {
   BackendFailure,
+  CUSTOM_TIMEOUT_MS,
   Cancelled,
+  DEFAULT_TIMEOUT_MS,
   USER_AGENT,
   isOk,
   parseJson,
@@ -16,7 +21,7 @@ import {
   statusFailure,
   type CallScope,
 } from "./http.ts";
-import { DAY_MS, RECENCY_DAYS, type BackendName, type Recency } from "./names.ts";
+import { DAY_MS, RECENCY_DAYS, isBearerToken, type BackendName, type Recency } from "./names.ts";
 
 export const DEFAULT_GOOGLE_MODEL = "gemini-3.5-flash-lite";
 export const REDIRECT_TIMEOUT_MS = 5000;
@@ -38,6 +43,7 @@ export interface SearchInput {
   readonly recency?: Recency | undefined;
   readonly key?: string | undefined;
   readonly googleModel?: string | undefined;
+  readonly custom?: CustomSetting | undefined;
   readonly now: () => number;
 }
 
@@ -51,8 +57,10 @@ export interface Backend {
   /** specs/web-search.md#keys: whether `site` and `recency` are sent natively. */
   readonly nativeSite: boolean;
   readonly nativeRecency: boolean;
-  /** The JSON path of the error message (specs/web-search.md#requests); empty for none. */
-  readonly messagePath: readonly string[];
+  /** The JSON paths of the error message's parts (specs/web-search.md#requests); empty for none. */
+  readonly messagePaths: readonly (readonly string[])[];
+  /** The call's time limit in ms (specs/web-search.md#requests). */
+  readonly timeLimitMs: number;
   search(input: SearchInput, scope: CallScope): Promise<BackendAnswer>;
 }
 
@@ -90,46 +98,112 @@ async function postJson(
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!isOk(response.status)) throw statusFailure(response, backend.messagePath, scope.key);
+  if (!isOk(response.status)) throw statusFailure(response, backend.messagePaths, scope.key);
   return parseJson(response.text);
+}
+
+/** The request body of specs/web-search.md#exa, shared with specs/web-search.md#custom. */
+function exaBody(input: SearchInput): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    query: input.query,
+    type: "auto",
+    numResults: input.count,
+    contents: { highlights: true },
+  };
+  if (input.site !== undefined) body.includeDomains = [input.site];
+  if (input.recency !== undefined) {
+    body.startPublishedDate = new Date(
+      input.now() - RECENCY_DAYS[input.recency] * DAY_MS,
+    ).toISOString();
+  }
+  return body;
+}
+
+function highlightsOf(item: Record<string, unknown>): string {
+  return Array.isArray(item.highlights)
+    ? item.highlights.filter((h): h is string => typeof h === "string").join(" ")
+    : "";
+}
+
+/** The results of an Exa-shaped body, each snippet from `snippetOf` (specs/web-search.md#exa). */
+function exaResults(
+  json: unknown,
+  snippetOf: (item: Record<string, unknown>) => string,
+): BackendAnswer {
+  const results = arrayOf(json, "results", "results")
+    .filter(isRecord)
+    .map((item) => ({
+      title: text(item.title),
+      url: text(item.url),
+      snippet: snippetOf(item),
+      html: true,
+    }));
+  return { results, notices: [] };
 }
 
 const exa: Backend = {
   name: "exa",
   nativeSite: true,
   nativeRecency: true,
-  messagePath: ["error"],
+  messagePaths: [["error"]],
+  timeLimitMs: DEFAULT_TIMEOUT_MS,
   async search(input, scope) {
-    const body: Record<string, unknown> = {
-      query: input.query,
-      type: "auto",
-      numResults: input.count,
-      contents: { highlights: true },
-    };
-    if (input.site !== undefined) body.includeDomains = [input.site];
-    if (input.recency !== undefined) {
-      body.startPublishedDate = new Date(
-        input.now() - RECENCY_DAYS[input.recency] * DAY_MS,
-      ).toISOString();
-    }
     const json = await postJson(
       this,
       scope,
       "https://api.exa.ai/search",
       { "x-api-key": input.key ?? "" },
-      body,
+      exaBody(input),
     );
-    const results = arrayOf(json, "results", "results")
-      .filter(isRecord)
-      .map((item) => ({
-        title: text(item.title),
-        url: text(item.url),
-        snippet: Array.isArray(item.highlights)
-          ? item.highlights.filter((h): h is string => typeof h === "string").join(" ")
-          : "",
-        html: true,
-      }));
-    return { results, notices: [] };
+    return exaResults(json, highlightsOf);
+  },
+};
+
+/** The token of `custom`: its setting, or the file's content read anew (specs/web-search.md#custom). */
+async function bearerTokenOf(setting: CustomSetting): Promise<string> {
+  if ("token" in setting) return setting.token;
+  let content: string;
+  try {
+    content = await readFile(setting.tokenFile, "utf8");
+  } catch (error) {
+    const code = isRecord(error) && typeof error.code === "string" ? error.code : "unknown";
+    throw new BackendFailure(`cannot read webSearch.custom.bearerTokenFile: ${code}`);
+  }
+  const token = content.trim();
+  if (!isBearerToken(token)) {
+    throw new BackendFailure("webSearch.custom.bearerTokenFile does not hold a bearer token");
+  }
+  return token;
+}
+
+/** The `custom` endpoint: Exa's request, its snippet from the first non-empty source (specs/web-search.md#custom). */
+const custom: Backend = {
+  name: "custom",
+  nativeSite: true,
+  nativeRecency: true,
+  messagePaths: [
+    ["error", "code"],
+    ["error", "message"],
+  ],
+  timeLimitMs: CUSTOM_TIMEOUT_MS,
+  async search(input, scope) {
+    const setting = input.custom;
+    if (setting === undefined) throw new BackendFailure("custom is not configured");
+    const token = await bearerTokenOf(setting);
+    // specs/web-search.md#keys: the token is a key, redacted from every failure reason.
+    const json = await postJson(
+      this,
+      { ...scope, key: token },
+      setting.url,
+      { Authorization: `Bearer ${token}` },
+      exaBody(input),
+    );
+    return exaResults(
+      json,
+      (item) =>
+        [highlightsOf(item), text(item.summary), text(item.text)].find((s) => s.trim() !== "") ??
+        "",
+    );
   },
 };
 
@@ -137,7 +211,8 @@ const perplexity: Backend = {
   name: "perplexity",
   nativeSite: true,
   nativeRecency: true,
-  messagePath: ["error", "message"],
+  messagePaths: [["error", "message"]],
+  timeLimitMs: DEFAULT_TIMEOUT_MS,
   async search(input, scope) {
     const body: Record<string, unknown> = { query: input.query, max_results: input.count };
     if (input.site !== undefined) body.search_domain_filter = [input.site];
@@ -172,7 +247,8 @@ const brave: Backend = {
   name: "brave",
   nativeSite: true,
   nativeRecency: true,
-  messagePath: ["error", "detail"],
+  messagePaths: [["error", "detail"]],
+  timeLimitMs: DEFAULT_TIMEOUT_MS,
   async search(input, scope) {
     const url = new URL("https://api.search.brave.com/res/v1/web/search");
     url.searchParams.set("q", withSite(input.query, input.site));
@@ -185,7 +261,7 @@ const brave: Backend = {
       accept: "application/json",
       headers: { "X-Subscription-Token": input.key ?? "" },
     });
-    if (!isOk(response.status)) throw statusFailure(response, this.messagePath, scope.key);
+    if (!isOk(response.status)) throw statusFailure(response, this.messagePaths, scope.key);
     const json = parseJson(response.text);
     if (!isRecord(json)) throw new BackendFailure("unparsable response: the body is not an object");
     if (!Object.hasOwn(json, "web")) return { results: [], notices: [] };
@@ -205,7 +281,8 @@ const google: Backend = {
   name: "google",
   nativeSite: false,
   nativeRecency: false,
-  messagePath: ["error", "message"],
+  messagePaths: [["error", "message"]],
+  timeLimitMs: DEFAULT_TIMEOUT_MS,
   async search(input, scope) {
     const model = encodeURIComponent(input.googleModel ?? DEFAULT_GOOGLE_MODEL);
     const json = await postJson(
@@ -294,7 +371,8 @@ const duckduckgo: Backend = {
   name: "duckduckgo",
   nativeSite: true,
   nativeRecency: false,
-  messagePath: [],
+  messagePaths: [],
+  timeLimitMs: DEFAULT_TIMEOUT_MS,
   async search(input, scope) {
     const response = await send(scope, {
       url: DUCKDUCKGO_URL,
@@ -303,7 +381,7 @@ const duckduckgo: Backend = {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ q: withSite(input.query, input.site) }).toString(),
     });
-    if (!isOk(response.status)) throw statusFailure(response, this.messagePath, scope.key);
+    if (!isOk(response.status)) throw statusFailure(response, this.messagePaths, scope.key);
     const { document } = parseHTML(response.text);
     if (
       response.status === 202 ||
@@ -342,6 +420,7 @@ function targetOf(href: string): string {
 }
 
 export const BACKENDS: Readonly<Record<BackendName, Backend>> = {
+  custom,
   exa,
   perplexity,
   brave,

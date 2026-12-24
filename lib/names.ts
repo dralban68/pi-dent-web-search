@@ -1,6 +1,13 @@
 /** Backend names, key sources and recency windows (specs/web-search.md#keys and specs/web-search.md#configuration). */
 
-export const BACKEND_NAMES = ["exa", "perplexity", "brave", "google", "duckduckgo"] as const;
+export const BACKEND_NAMES = [
+  "custom",
+  "exa",
+  "perplexity",
+  "brave",
+  "google",
+  "duckduckgo",
+] as const;
 export type BackendName = (typeof BACKEND_NAMES)[number];
 export type BackendSetting = BackendName | "auto";
 
@@ -20,6 +27,17 @@ export const RECENCY_DAYS: Readonly<Record<Recency, number>> = {
 };
 
 export const DAY_MS = 86_400_000;
+
+/** The settings `custom` is configured by (specs/web-search.md#custom). */
+export const CUSTOM_SETTINGS =
+  "webSearch.custom.baseUrl and webSearch.custom.bearerToken or webSearch.custom.bearerTokenFile";
+
+/** specs/web-search.md#custom: a bearer token, before trimming. */
+const BEARER_TOKEN = /^[A-Za-z0-9\-._~+/]+=*$/;
+
+export function isBearerToken(value: string): boolean {
+  return BEARER_TOKEN.test(value);
+}
 
 /** The environment variables of each keyed backend, in order. */
 export const KEY_VARIABLES: Readonly<Record<KeyedBackend, readonly string[]>> = {

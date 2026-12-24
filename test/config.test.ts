@@ -17,6 +17,7 @@ import { layerPaths, loadSearchConfig } from "../lib/config.ts";
 import { EXA_URL, call, fakeFetch, results } from "./helpers.ts";
 
 const { global: GLOBAL, project: PROJECT } = layerPaths("/work", "/home/u", {});
+const KEY_TEXT = "sk-test-0123456789abcdef";
 
 function load(files: Record<string, string>, env: Record<string, string> = {}) {
   return loadSearchConfig({
@@ -70,7 +71,7 @@ test("7 each invalid value is one diagnostic naming its layer, without the value
   assert.equal(config.backend, undefined);
   assert.equal(config.order, undefined);
   assert.deepEqual(config.diagnostics, [
-    `${GLOBAL}: webSearch.backend must be one of auto, exa, perplexity, brave, google, duckduckgo`,
+    `${GLOBAL}: webSearch.backend must be one of auto, custom, exa, perplexity, brave, google, duckduckgo`,
     `${GLOBAL}: webSearch.order must be a non-empty array of distinct backend names`,
     `${GLOBAL}: webSearch.exa must be an object`,
     `${PROJECT}: webSearch.perplexity has unknown keys region`,
@@ -122,6 +123,101 @@ test("7 a layer that does not parse is dropped without a diagnostic", () => {
   assert.deepEqual(config, { backend: "exa", keys: {}, diagnostics: [] });
 });
 
+test("3.4 custom is configured from baseUrl and a token; the request URL drops trailing slashes", () => {
+  for (const baseUrl of ["https://search.example/v1", " https://search.example/v1/ "]) {
+    const config = load({
+      [GLOBAL]: JSON.stringify({ webSearch: { custom: { baseUrl, bearerToken: " tok-1+/= " } } }),
+    });
+    assert.deepEqual(config, {
+      keys: {},
+      custom: { url: "https://search.example/v1/search", token: "tok-1+/=" },
+      diagnostics: [],
+    });
+  }
+  const root = load({
+    [GLOBAL]:
+      '{ "webSearch": { "custom": { "baseUrl": "https://search.example/", "bearerTokenFile": "/run/tok" } } }',
+  });
+  assert.deepEqual(root.custom, { url: "https://search.example/search", tokenFile: "/run/tok" });
+});
+
+test("3.4 custom: a token from ${env.X} substitution; the layers may split baseUrl and token", () => {
+  const config = load(
+    {
+      [GLOBAL]: '{ "webSearch": { "custom": { "bearerToken": "${env.MY_SEARCH_TOKEN}" } } }',
+      [PROJECT]: '{ "webSearch": { "custom": { "baseUrl": "https://search.example/v1" } } }',
+    },
+    { MY_SEARCH_TOKEN: "from-env" },
+  );
+  assert.deepEqual(config.custom, { url: "https://search.example/v1/search", token: "from-env" });
+  assert.deepEqual(config.diagnostics, []);
+  assert.equal(
+    load({ [PROJECT]: '{ "webSearch": { "custom": { "baseUrl": "https://search.example" } } }' })
+      .custom,
+    undefined,
+  );
+});
+
+test("3.4 custom: each invalid value is one diagnostic and custom stays unconfigured", () => {
+  const bad = (custom: string) => load({ [GLOBAL]: `{ "webSearch": { "custom": ${custom} } }` });
+  const baseUrlMessage = `${GLOBAL}: webSearch.custom.baseUrl must be an https URL without credentials, query or fragment`;
+  for (const baseUrl of [
+    "http://search.example",
+    "https://user:pw@search.example",
+    "https://search.example/?",
+    "https://search.example/#",
+    "https://search.example/?q=1",
+    "not a url",
+    "",
+  ]) {
+    const config = bad(JSON.stringify({ baseUrl, bearerToken: KEY_TEXT }));
+    assert.deepEqual(config.diagnostics, [baseUrlMessage]);
+    assert.equal(config.custom, undefined);
+  }
+  assert.deepEqual(
+    bad('{ "baseUrl": "https://search.example", "bearerToken": "tok en" }').diagnostics,
+    [`${GLOBAL}: webSearch.custom.bearerToken must be a bearer token`],
+  );
+  assert.deepEqual(
+    bad('{ "baseUrl": "https://search.example", "bearerToken": "a=b=" }').diagnostics,
+    [`${GLOBAL}: webSearch.custom.bearerToken must be a bearer token`],
+  );
+  assert.deepEqual(
+    bad('{ "baseUrl": "https://search.example", "bearerTokenFile": "tok" }').diagnostics,
+    [`${GLOBAL}: webSearch.custom.bearerTokenFile must be an absolute path`],
+  );
+  assert.deepEqual(
+    bad('{ "baseUrl": 1, "bearerToken": "t", "bearerTokenFile": "t", "region": 1 }').diagnostics,
+    [
+      baseUrlMessage,
+      `${GLOBAL}: webSearch.custom.bearerTokenFile must be an absolute path`,
+      `${GLOBAL}: webSearch.custom has unknown keys region`,
+    ],
+  );
+  assert.deepEqual(bad("[]").diagnostics, [`${GLOBAL}: webSearch.custom must be an object`]);
+});
+
+test("3.4 custom: a valid bearerToken and bearerTokenFile are both ignored, reported at the bearerToken's layer", () => {
+  const config = load({
+    [GLOBAL]:
+      '{ "webSearch": { "custom": { "baseUrl": "https://search.example", "bearerToken": "t" } } }',
+    [PROJECT]: '{ "webSearch": { "custom": { "bearerTokenFile": "/run/tok" } } }',
+  });
+  assert.equal(config.custom, undefined);
+  assert.deepEqual(config.diagnostics, [
+    `${GLOBAL}: webSearch.custom must not set both bearerToken and bearerTokenFile`,
+  ]);
+  assert.ok(!config.diagnostics.join("\n").includes("/run/tok"));
+});
+
+test("3.4 custom: unknown keys are reported for the custom object with its owning layer", () => {
+  const config = load({
+    [GLOBAL]:
+      '{ "webSearch": { "custom": { "baseUrl": "https://search.example", "bearerToken": "t", "extra": 1 } } }',
+  });
+  assert.deepEqual(config.diagnostics, [`${GLOBAL}: webSearch.custom has unknown keys extra`]);
+});
+
 test("3.1 the key setting wins over the environment; the environment is the fallback", async () => {
   const { fetch, requests } = fakeFetch(results(["https://a.example/"]));
   await call({ query: "q", backend: "exa" }, { fetch, env: { EXA_API_KEY: " env-exa " } });
@@ -169,6 +265,7 @@ test("2.1 the extension registers WebSearch and reports configuration diagnostic
     );
     assert.deepEqual(schema.properties.backend.enum, [
       "auto",
+      "custom",
       "exa",
       "perplexity",
       "brave",

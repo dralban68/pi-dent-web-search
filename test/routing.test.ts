@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { loadSearchConfig, layerPaths } from "../lib/config.ts";
 import {
   BRAVE_URL,
   DUCKDUCKGO_URL,
@@ -15,6 +16,9 @@ import {
   results,
   textOf,
 } from "./helpers.ts";
+
+const CUSTOM_URL = "https://search.example/v1/search";
+const CUSTOM = { url: CUSTOM_URL, token: "custom-token" };
 
 const ALL_KEYS = {
   EXA_API_KEY: "exa-key",
@@ -42,7 +46,64 @@ test("4 auto calls the first backend of the default order that has a key", async
     [EXA_URL],
   );
   assert.deepEqual(result.details.tried, []);
+  assert.deepEqual(result.details.skipped, ["custom"]);
+});
+
+test("3.4 custom: auto calls custom first when it is configured", async () => {
+  const { fetch, requests } = fakeFetch({
+    ...results(["https://a.example/"]),
+    [CUSTOM_URL]: () => json({ results: [{ title: "t", url: "https://c.example/" }] }),
+  });
+  const result = await call({ query: "q" }, { fetch, env: ALL_KEYS, config: { custom: CUSTOM } });
+  assert.equal(result.details.backend, "custom");
+  assert.deepEqual(
+    requests.map((r) => r.url),
+    [CUSTOM_URL],
+  );
   assert.deepEqual(result.details.skipped, []);
+});
+
+test("3.4 custom: auto skips custom when only a baseUrl is set, and reports it", async () => {
+  const config = loadSearchConfig({
+    cwd: "/work",
+    homeDir: "/home/u",
+    env: {},
+    readFile: (path) =>
+      path === layerPaths("/work", "/home/u", {}).global
+        ? '{ "webSearch": { "custom": { "baseUrl": "https://search.example/v1" } } }'
+        : undefined,
+  });
+  const { fetch, requests } = fakeFetch(results(["https://a.example/"]));
+  const result = await call({ query: "q" }, { fetch, env: ALL_KEYS, config });
+  assert.equal(result.details.backend, "exa");
+  assert.deepEqual(result.details.skipped, ["custom"]);
+  assert.ok(requests.every((r) => r.url !== CUSTOM_URL));
+  assert.equal(
+    await failure(call({ query: "q", backend: "custom" }, { fetch, config })),
+    "WebSearch: custom is not configured; set webSearch.custom.baseUrl and webSearch.custom.bearerToken or webSearch.custom.bearerTokenFile",
+  );
+});
+
+test("3.4 custom: a failure falls back to the next backend and is reported in Tried", async () => {
+  const { fetch } = fakeFetch({
+    ...results(["https://a.example/"]),
+    [CUSTOM_URL]: () => json({ error: { code: "E", message: "down" } }, 503),
+  });
+  const result = await call(
+    { query: "q" },
+    { fetch, env: { EXA_API_KEY: "exa-key" }, config: { custom: CUSTOM } },
+  );
+  assert.equal(result.details.backend, "exa");
+  assert.deepEqual(result.details.tried, [
+    { backend: "custom", outcome: "failed", reason: "HTTP 503: E: down" },
+  ]);
+});
+
+test("4 a named custom backend that is not configured is a tool error naming its settings", async () => {
+  assert.equal(
+    await failure(call({ query: "q", backend: "custom" })),
+    "WebSearch: custom is not configured; set webSearch.custom.baseUrl and webSearch.custom.bearerToken or webSearch.custom.bearerTokenFile",
+  );
 });
 
 test("4 auto skips backends without a key and reports them; DuckDuckGo needs none", async () => {
@@ -53,8 +114,11 @@ test("4 auto skips backends without a key and reports them; DuckDuckGo needs non
     requests.map((r) => r.url),
     [DUCKDUCKGO_URL],
   );
-  assert.deepEqual(result.details.skipped, ["exa", "perplexity", "brave", "google"]);
-  assert.match(textOf(result), /\nSkipped \(no API key\): exa, perplexity, brave, google\n/);
+  assert.deepEqual(result.details.skipped, ["custom", "exa", "perplexity", "brave", "google"]);
+  assert.match(
+    textOf(result),
+    /\nSkipped \(no API key\): custom, exa, perplexity, brave, google\n/,
+  );
 });
 
 test("4 webSearch.order sets the order auto goes through", async () => {
@@ -90,7 +154,7 @@ test("4 a failure, then no results, then a backend with results: each attempt re
     [
       'WebSearch: 1 result from duckduckgo for "q"',
       "Tried: exa failed (HTTP 429 (rate limited): slow down); perplexity (no results)",
-      "Skipped (no API key): brave, google",
+      "Skipped (no API key): custom, brave, google",
       "",
       "1. Result 1",
       "   https://win.example/page",
@@ -188,6 +252,10 @@ test("4 no usable backend is a tool error naming each backend's key sources", as
     await failure(call({ query: "q" }, { fetch, config: { order: ["exa", "google"] } })),
     "WebSearch: no search backend is usable; configure one of: exa (webSearch.exa.apiKey or EXA_API_KEY), google (webSearch.google.apiKey or GEMINI_API_KEY or GOOGLE_API_KEY)",
   );
+  assert.equal(
+    await failure(call({ query: "q" }, { fetch, config: { order: ["custom"] } })),
+    "WebSearch: no search backend is usable; configure one of: custom (webSearch.custom.baseUrl and webSearch.custom.bearerToken or webSearch.custom.bearerTokenFile)",
+  );
   assert.equal(requests.length, 0);
 });
 
@@ -204,7 +272,7 @@ test("6.2 details carry the same as the text", async () => {
     site: "a.example",
     recency: "day",
     tried: [],
-    skipped: ["exa", "perplexity"],
+    skipped: ["custom", "exa", "perplexity"],
     notices: ["Site: dropped 1 results outside a.example."],
     results: [{ title: "Result 1", url: "https://a.example/", snippet: "d" }],
   });

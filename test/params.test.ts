@@ -32,7 +32,7 @@ test("2.2 each parameter check is a tool error before any request", async () => 
     [{ query: "q", count: 2.5 }, "WebSearch: count must be an integer from 1 to 20"],
     [
       { query: "q", backend: "bing" },
-      "WebSearch: backend must be one of auto, exa, perplexity, brave, google, duckduckgo",
+      "WebSearch: backend must be one of auto, custom, exa, perplexity, brave, google, duckduckgo",
     ],
     [
       { query: "q", site: "https://example.com/" },

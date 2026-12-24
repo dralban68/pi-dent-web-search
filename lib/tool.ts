@@ -14,6 +14,7 @@ import type { Environment, SearchConfig } from "./config.ts";
 import { BackendFailure, Cancelled, withCallScope, type FetchFunction } from "./http.ts";
 import {
   BACKEND_NAMES,
+  CUSTOM_SETTINGS,
   DEFAULT_ORDER,
   KEY_VARIABLES,
   RECENCIES,
@@ -162,6 +163,23 @@ function keyOf(name: BackendName, config: SearchConfig, env: Environment): strin
   return undefined;
 }
 
+/** Whether a backend can be called: its key, its configuration (`custom`), or none needed (specs/web-search.md#keys). */
+function usable(name: BackendName, config: SearchConfig, env: Environment): boolean {
+  if (name === "custom") return config.custom !== undefined;
+  return isKeyed(name) ? keyOf(name, config, env) !== undefined : true;
+}
+
+/** The routing error for a named backend that is not usable (specs/web-search.md#routing). */
+function unusableText(name: BackendName): string {
+  if (isKeyed(name)) return `${name} has no API key; set ${keySources(name)}`;
+  return `custom is not configured; set ${CUSTOM_SETTINGS}`;
+}
+
+/** A skipped backend's entry in the routing error (specs/web-search.md#routing). */
+function configureEntry(name: BackendName): string {
+  return isKeyed(name) ? `${name} (${keySources(name)})` : `custom (${CUSTOM_SETTINGS})`;
+}
+
 interface Outcome {
   readonly results: readonly SearchResult[];
   readonly notices: readonly string[];
@@ -180,20 +198,26 @@ async function run(
   if (recency !== undefined && !backend.nativeRecency) {
     notices.push(`Recency: ${backend.name} has no recency filter; "${recency}" was ignored.`);
   }
-  const answer = await withCallScope(options.fetch ?? globalThis.fetch, signal, key, (scope) =>
-    callBackend(
-      backend,
-      {
-        query: input.query,
-        count: input.count,
-        site: input.site,
-        recency: backend.nativeRecency ? recency : undefined,
-        key,
-        googleModel: config.googleModel,
-        now: options.now ?? Date.now,
-      },
-      scope,
-    ),
+  const answer = await withCallScope(
+    options.fetch ?? globalThis.fetch,
+    signal,
+    key,
+    backend.timeLimitMs,
+    (scope) =>
+      callBackend(
+        backend,
+        {
+          query: input.query,
+          count: input.count,
+          site: input.site,
+          recency: backend.nativeRecency ? recency : undefined,
+          key,
+          googleModel: config.googleModel,
+          custom: config.custom,
+          now: options.now ?? Date.now,
+        },
+        scope,
+      ),
   );
   const processed = processResults(answer.results, {
     backend: backend.name,
@@ -226,10 +250,9 @@ export async function runWebSearch(
   };
 
   if (setting !== "auto") {
+    if (!usable(setting, config, env))
+      throw new WebSearchError(`WebSearch: ${unusableText(setting)}`);
     const key = keyOf(setting, config, env);
-    if (isKeyed(setting) && key === undefined) {
-      throw new WebSearchError(`WebSearch: ${setting} has no API key; set ${keySources(setting)}`);
-    }
     try {
       const outcome = await run(BACKENDS[setting], input, key, config, signal, options);
       return result({ ...base, backend: setting, tried: [], skipped: [], ...outcome });
@@ -245,11 +268,11 @@ export async function runWebSearch(
   const skipped: BackendName[] = [];
   let last: { backend: BackendName; outcome: Outcome; index: number } | undefined;
   for (const name of config.order ?? DEFAULT_ORDER) {
-    const key = keyOf(name, config, env);
-    if (isKeyed(name) && key === undefined) {
+    if (!usable(name, config, env)) {
       skipped.push(name);
       continue;
     }
+    const key = keyOf(name, config, env);
     let outcome: Outcome;
     try {
       outcome = await run(BACKENDS[name], input, key, config, signal, options);
@@ -271,11 +294,8 @@ export async function runWebSearch(
   }
   if (tried.length === 0) {
     // specs/web-search.md#routing: with nothing called, every backend of the order was skipped.
-    const entries = skipped.flatMap((name) =>
-      isKeyed(name) ? [`${name} (${keySources(name)})`] : [],
-    );
     throw new WebSearchError(
-      `WebSearch: no search backend is usable; configure one of: ${entries.join(", ")}`,
+      `WebSearch: no search backend is usable; configure one of: ${skipped.map(configureEntry).join(", ")}`,
     );
   }
   throw new WebSearchError(
